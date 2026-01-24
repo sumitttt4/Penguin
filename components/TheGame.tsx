@@ -261,8 +261,7 @@ interface PhilosophyQuote {
   text: string;
 }
 
-export default function TheGame() {
-  // Penguin state
+
   const [penguinX, setPenguinX] = useState(0);
   const [distance, setDistance] = useState(0);
   const [isSighing, setIsSighing] = useState(false);
@@ -285,31 +284,7 @@ export default function TheGame() {
   const [breaksTaken, setBreaksTaken] = useState(0);
   const [keptGoingCount, setKeptGoingCount] = useState(0);
 
-  // Milestone system
-  const [milestonesReached, setMilestonesReached] = useState<number[]>([]);
-  const [currentMilestone, setCurrentMilestone] = useState<typeof MILESTONES[number] | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
-  const [ambientThought, setAmbientThought] = useState(AMBIENT_THOUGHTS[0]);
-  const [gameComplete, setGameComplete] = useState(false);
 
-  // Reunion scene
-  const [reunionPhase, setReunionPhase] = useState<"dialogue" | "stats" | "response" | "share">("dialogue");
-  const [dialogueIndex, setDialogueIndex] = useState(0);
-  const [showFish, setShowFish] = useState(false);
-  const [penguinSmiling, setPenguinSmiling] = useState(false);
-  const [worthItResponse, setWorthItResponse] = useState<typeof WORTH_IT_RESPONSES[number] | null>(null);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const gameStartTimeRef = useRef(Date.now());
-
-  // Share and social features
-  const [selectedMood, setSelectedMood] = useState(MOOD_OPTIONS[0]);
-  const [shareQuote, setShareQuote] = useState(SHAREABLE_QUOTES[0]);
-  const [playCount, setPlayCount] = useState(0);
-  const [showRepeatMessage, setShowRepeatMessage] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [bestThought, setBestThought] = useState("");
-
-  // Refs
   const distanceRef = useRef(0);
   const lastTimeRef = useRef(0);
   const penguinXRef = useRef(0);
@@ -420,58 +395,7 @@ export default function TheGame() {
     const sigh = SIGH_TEXTS[Math.floor(Math.random() * SIGH_TEXTS.length)];
     setSighText(sigh);
 
-    setTimeout(() => {
-      setIsSighing(false);
-      setSighText(null);
-    }, 800);
 
-    if (Math.random() > 0.6) {
-      showThought();
-    }
-  }, [showThought, isBreakdown, triggerHaptic]);
-
-  // Handle breakdown choices
-  const handleKeepGoing = useCallback(() => {
-    setIsBreakdown(false);
-    setDread(60); // Reduced but not gone
-    dreadRef.current = 60;
-    setKeptGoingCount(prev => prev + 1);
-    showThought();
-  }, [showThought]);
-
-  const handleTakeBreak = useCallback(() => {
-    setIsBreakdown(false);
-    setDread(30); // More recovery
-    dreadRef.current = 30;
-    setBreaksTaken(prev => prev + 1);
-    setCollectMessage("*took a moment*... marginally better");
-    setTimeout(() => setCollectMessage(null), 2000);
-  }, []);
-
-  // Prevent scrolling
-  useEffect(() => {
-    const preventScroll = (e: TouchEvent) => {
-      e.preventDefault();
-    };
-    document.addEventListener('touchmove', preventScroll, { passive: false });
-    return () => document.removeEventListener('touchmove', preventScroll);
-  }, []);
-
-  // Load and update play count from localStorage
-  useEffect(() => {
-    const stored = localStorage.getItem("penguin-play-count");
-    const count = stored ? parseInt(stored, 10) : 0;
-    setPlayCount(count);
-
-    // Show repeat player message if played before
-    if (count > 0) {
-      setShowRepeatMessage(true);
-      setTimeout(() => setShowRepeatMessage(false), 4000);
-    }
-
-    // Increment for next time
-    localStorage.setItem("penguin-play-count", String(count + 1));
-  }, []);
 
   // Haptic feedback function
   const triggerHaptic = useCallback((style: "light" | "medium" | "heavy" = "light") => {
@@ -502,9 +426,7 @@ export default function TheGame() {
 
     const timers: NodeJS.Timeout[] = [];
 
-    REUNION_DIALOGUE.forEach((line, index) => {
-      const timer = setTimeout(() => {
-        setDialogueIndex(index);
+
 
         // Show fish at the right moment
         if (line.text.includes("brought fish")) {
@@ -561,20 +483,7 @@ export default function TheGame() {
     }
   }, [triggerHaptic]);
 
-  // Native share if available
-  const handleNativeShare = useCallback(async () => {
-    const shareText = `I helped a depressed penguin walk 70m for no reason. Worth it? ${selectedMood.emoji}\n\nMood: ${selectedMood.vibe}\nTime wasted: ${Math.floor(elapsedTime / 60)}:${(elapsedTime % 60).toString().padStart(2, '0')}\n\n"${bestThought || shareQuote}"`;
 
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "But Why - Penguin Walking Simulator",
-          text: shareText,
-          url: window.location.href,
-        });
-        triggerHaptic("medium");
-      } catch {
-        handleCopyShare(shareText);
       }
     } else {
       handleCopyShare(shareText);
@@ -593,26 +502,6 @@ export default function TheGame() {
       setSighText("*heavy sigh*");
     }, 1000);
 
-    setTimeout(() => {
-      setSighText("*continues anyway*");
-    }, 2500);
-
-    setTimeout(() => {
-      setIsSighing(false);
-      setSighText(null);
-    }, 3500);
-  }, []);
-
-  // Continue after milestone
-  const handleContinueMilestone = useCallback(() => {
-    setCurrentMilestone(null);
-    setIsPaused(false);
-
-    // Check if game complete
-    if (currentMilestone?.distance === 70) {
-      setGameComplete(true);
-    }
-  }, [currentMilestone]);
 
   // Main game loop
   useAnimationFrame((time) => {
@@ -622,172 +511,15 @@ export default function TheGame() {
     lastTimeRef.current = time;
     if (deltaTime > 0.1) return;
 
-    // Distance increment
-    const distanceIncrement = deltaTime * 0.15;
+
     const newDistance = distanceRef.current + distanceIncrement;
     distanceRef.current = newDistance;
     setDistance(newDistance);
 
-    // Check milestones
-    for (const milestone of MILESTONES) {
-      if (newDistance >= milestone.distance && !milestonesReached.includes(milestone.distance)) {
-        setMilestonesReached(prev => [...prev, milestone.distance]);
-        triggerMilestone(milestone);
-        return; // Pause for milestone
-      }
+
     }
 
-    // Rotate ambient thoughts
-    ambientThoughtTimerRef.current += deltaTime;
-    if (ambientThoughtTimerRef.current > 12) {
-      const newThought = AMBIENT_THOUGHTS[Math.floor(Math.random() * AMBIENT_THOUGHTS.length)];
-      setAmbientThought(newThought);
-      ambientThoughtTimerRef.current = 0;
-    }
 
-    // DREAD INCREASES as penguin walks (life is exhausting)
-    const dreadIncrement = deltaTime * 2; // Fills up over ~50 seconds
-    const newDread = Math.min(100, dreadRef.current + dreadIncrement);
-    dreadRef.current = newDread;
-    setDread(newDread);
-
-    // Check for breakdown
-    if (newDread >= 100) {
-      setIsBreakdown(true);
-      const quote = BREAKDOWN_QUOTES[Math.floor(Math.random() * BREAKDOWN_QUOTES.length)];
-      setBreakdownQuote(quote);
-      return;
-    }
-
-    // Direction drift
-    let driftAmount = 0;
-    if (direction === "left") driftAmount = -0.3;
-    if (direction === "right") driftAmount = 0.3;
-
-    const driftEffect = driftAmount * deltaTime * 8;
-    let newX = penguinXRef.current + driftEffect;
-    newX = Math.max(-30, Math.min(30, newX));
-    penguinXRef.current = newX;
-    setPenguinX(newX);
-
-    // Direction changes
-    directionChangeTimerRef.current += deltaTime;
-    if (directionChangeTimerRef.current > 4 + Math.random() * 6) {
-      changeDirection();
-      directionChangeTimerRef.current = 0;
-    }
-
-    // Random thoughts (more frequent at high dread)
-    thoughtTimerRef.current += deltaTime;
-    const thoughtThreshold = 8 - (dreadRef.current / 100) * 4; // 8s to 4s
-    if (thoughtTimerRef.current > thoughtThreshold + Math.random() * 8) {
-      showThought();
-      thoughtTimerRef.current = 0;
-    }
-
-    // Spawn obstacles
-    obstacleTimerRef.current += deltaTime;
-    if (obstacleTimerRef.current > 3 + Math.random() * 4) {
-      spawnObstacle();
-      obstacleTimerRef.current = 0;
-    }
-
-    // Spawn collectibles (less frequent)
-    collectibleTimerRef.current += deltaTime;
-    if (collectibleTimerRef.current > 8 + Math.random() * 7) {
-      spawnCollectible();
-      collectibleTimerRef.current = 0;
-    }
-
-    const screenCenter = typeof window !== 'undefined' ? window.innerWidth / 2 : 500;
-    const penguinScreenX = screenCenter + penguinXRef.current * 3;
-
-    // Update obstacles
-    setObstacles(prev => {
-      return prev.map(obs => {
-        let newObsX = obs.x;
-        if (obs.side === "left") {
-          newObsX += obs.speed * deltaTime;
-        } else {
-          newObsX -= obs.speed * deltaTime;
-        }
-
-        const passingThrough = Math.abs(newObsX - penguinScreenX) < 80;
-
-        if (passingThrough && !obs.passed) {
-          const willDodge = Math.random() > 0.7;
-
-          if (willDodge) {
-            setIsDodging(true);
-            const dodgeDir = obs.side === "left" ? 8 : -8;
-            penguinXRef.current = Math.max(-30, Math.min(30, penguinXRef.current + dodgeDir));
-            setPenguinX(penguinXRef.current);
-            const reaction = DODGE_REACTIONS[Math.floor(Math.random() * DODGE_REACTIONS.length)];
-            showReaction(reaction, penguinScreenX);
-            setTimeout(() => setIsDodging(false), 500);
-          } else {
-            const reaction = OBSTACLE_REACTIONS[Math.floor(Math.random() * OBSTACLE_REACTIONS.length)];
-            showReaction(reaction, penguinScreenX);
-          }
-
-          // Add dread when hitting obstacles
-          const dreadIncrease = obs.type.size === "large" ? 8 : obs.type.size === "medium" ? 5 : 3;
-          dreadRef.current = Math.min(100, dreadRef.current + dreadIncrease);
-          setDread(dreadRef.current);
-
-          // Show philosophy quote
-          if (Math.random() > 0.5) {
-            showPhilosophy();
-          }
-
-          setObstaclesPassed(p => p + 1);
-
-          if (Math.random() > 0.6) {
-            setTimeout(() => showThought(), 500);
-          }
-
-          return { ...obs, x: newObsX, passed: true };
-        }
-
-        return { ...obs, x: newObsX };
-      }).filter(obs => {
-        if (obs.side === "left" && obs.x > (typeof window !== 'undefined' ? window.innerWidth + 200 : 1200)) return false;
-        if (obs.side === "right" && obs.x < -200) return false;
-        return true;
-      });
-    });
-
-    // Update collectibles
-    setCollectibles(prev => {
-      return prev.map(col => {
-        let newColX = col.x;
-        // Collectibles drift slowly toward center
-        if (col.x < screenCenter) {
-          newColX += 50 * deltaTime;
-        } else {
-          newColX -= 50 * deltaTime;
-        }
-
-        const nearPenguin = Math.abs(newColX - penguinScreenX) < 60;
-
-        if (nearPenguin && !col.collected) {
-          // Collect it!
-          dreadRef.current = Math.max(0, dreadRef.current - col.type.dreadReduction);
-          setDread(dreadRef.current);
-          setCollectMessage(col.type.message);
-          setTimeout(() => setCollectMessage(null), 2500);
-
-          return { ...col, x: newColX, collected: true };
-        }
-
-        return { ...col, x: newColX };
-      }).filter(col => {
-        if (col.collected) return false;
-        if (col.x > window.innerWidth + 150 || col.x < -150) return false;
-        return true;
-      });
-    });
-  });
 
   return (
     <div
@@ -819,12 +551,7 @@ export default function TheGame() {
         }}
       />
 
-      {/* Tap feedback */}
-      {tapFeedbacks.map(tap => (
-        <div
-          key={tap.id}
-          className="absolute z-50 w-16 h-16 rounded-full border-2 border-gray-400/50 tap-feedback pointer-events-none"
-          style={{ left: tap.x - 32, top: tap.y - 32 }}
+
         />
       ))}
 
