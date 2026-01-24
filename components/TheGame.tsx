@@ -240,3 +240,5 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
     </div>
   );
 }
+   
+ 
