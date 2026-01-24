@@ -4,260 +4,289 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import { motion, useAnimationFrame } from "framer-motion";
 
-type Difficulty = "EASY" | "MEDIUM" | "HARD";
+// Nihilist thoughts that appear randomly
+const EXISTENTIAL_THOUGHTS = [
+  "...why am I walking?",
+  "...does it matter?",
+  "...the ice melts anyway",
+  "...sigh",
+  "...where even is 'forward'?",
+  "...another step. great.",
+  "...the void is cold",
+  "...fish won't fix this",
+  "...I forgot why I started",
+  "...existence is exhausting",
+  "...what's the point?",
+  "...",
+  "...maybe I'll just stop",
+  "...or not. whatever.",
+  "...the horizon never gets closer",
+  "...feet hurt. soul hurts more.",
+];
 
-interface TheGameProps {
-    difficulty: Difficulty;
-    onGameOver: (distance: number, time: number) => void;
-    onVictory: (distance: number, time: number) => void;
+// Sigh sounds (visual text representations)
+const SIGH_TEXTS = [
+  "*sigh*",
+  "*heavy sigh*",
+  "*exhales meaninglessly*",
+  "*breathes out slowly*",
+  "...",
+  "*dejected sigh*",
+];
+
+interface TapFeedback {
+  id: number;
+  x: number;
+  y: number;
 }
 
-const DIFFICULTY_CONFIG = {
-    EASY: { windMultiplier: 0.5, windInterval: 4, failThreshold: 50 },
-    MEDIUM: { windMultiplier: 1.0, windInterval: 2, failThreshold: 45 },
-    HARD: { windMultiplier: 1.5, windInterval: 1, failThreshold: 40 },
-};
+interface ThoughtBubble {
+  id: number;
+  text: string;
+}
 
-const GOAL_DISTANCE = 70;
+export default function TheGame() {
+  // Penguin state
+  const [penguinX, setPenguinX] = useState(0);
+  const [distance, setDistance] = useState(0);
+  const [isSighing, setIsSighing] = useState(false);
+  const [currentThought, setCurrentThought] = useState<ThoughtBubble | null>(null);
+  const [tapFeedbacks, setTapFeedbacks] = useState<TapFeedback[]>([]);
+  const [sighText, setSighText] = useState<string | null>(null);
+  const [direction, setDirection] = useState<"left" | "center" | "right">("center");
 
-export default function TheGame({ difficulty, onGameOver, onVictory }: TheGameProps) {
-    const config = DIFFICULTY_CONFIG[difficulty];
+  // Refs for animation frame
+  const distanceRef = useRef(0);
+  const lastTimeRef = useRef(0);
+  const penguinXRef = useRef(0);
+  const directionChangeTimerRef = useRef(0);
+  const thoughtTimerRef = useRef(0);
+  const tapIdRef = useRef(0);
+  const thoughtIdRef = useRef(0);
 
-    // Game state
-    const [penguinX, setPenguinX] = useState(0);
-    const [penguinTilt, setPenguinTilt] = useState(0);
-    const [distance, setDistance] = useState(0);
-    const [windForce, setWindForce] = useState(0);
-    const [windStatus, setWindStatus] = useState("CALM");
-    const [isGameActive, setIsGameActive] = useState(true);
+  // Random direction change (penguin questions his path)
+  const changeDirection = useCallback(() => {
+    const directions: ("left" | "center" | "right")[] = ["left", "center", "right"];
+    const newDirection = directions[Math.floor(Math.random() * directions.length)];
+    setDirection(newDirection);
+  }, []);
 
-    const [gameEndState, setGameEndState] = useState<{ type: "victory" | "defeat" | null; distance: number; time: number }>({ type: null, distance: 0, time: 0 });
+  // Show a random existential thought
+  const showThought = useCallback(() => {
+    const thought = EXISTENTIAL_THOUGHTS[Math.floor(Math.random() * EXISTENTIAL_THOUGHTS.length)];
+    const id = thoughtIdRef.current++;
+    setCurrentThought({ id, text: thought });
 
-    // Refs
-    const penguinXRef = useRef(0);
-    const distanceRef = useRef(0);
-    const lastTimeRef = useRef(0);
-    const windChangeTimerRef = useRef(0);
-    const gameStartTimeRef = useRef(Date.now());
-    const tiltTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    // Clear thought after 3 seconds
+    setTimeout(() => {
+      setCurrentThought(prev => prev?.id === id ? null : prev);
+    }, 3000);
+  }, []);
 
-    // THE KEY MECHANIC: Scale down penguin from 1.0 to 0.05 as he walks into the distance
-    const progress = distance / GOAL_DISTANCE; // 0 to 1
-    const penguinScale = Math.max(0.05, 1.0 - progress * 0.95); // 1.0 → 0.05
+  // Handle tap - penguin sighs and keeps walking
+  const handleTap = useCallback((e: React.TouchEvent | React.MouseEvent) => {
+    // Get tap position for visual feedback
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
 
-    // Handle game end via useEffect
-    useEffect(() => {
-        if (gameEndState.type === "victory") {
-            onVictory(gameEndState.distance, gameEndState.time);
-        } else if (gameEndState.type === "defeat") {
-            onGameOver(gameEndState.distance, gameEndState.time);
-        }
-    }, [gameEndState, onVictory, onGameOver]);
+    // Add tap feedback ripple
+    const id = tapIdRef.current++;
+    setTapFeedbacks(prev => [...prev, { id, x: clientX, y: clientY }]);
 
-    const updateWind = useCallback(() => {
-        const baseWind = (Math.random() - 0.5) * 2;
-        const newWind = baseWind * config.windMultiplier;
-        setWindForce(newWind);
+    // Remove ripple after animation
+    setTimeout(() => {
+      setTapFeedbacks(prev => prev.filter(t => t.id !== id));
+    }, 600);
 
-        if (Math.abs(newWind) < 0.3) {
-            setWindStatus("CALM");
-        } else if (newWind < -0.3) {
-            setWindStatus("← GUST");
-        } else {
-            setWindStatus("GUST →");
-        }
-    }, [config.windMultiplier]);
+    // Penguin sighs
+    setIsSighing(true);
+    const sigh = SIGH_TEXTS[Math.floor(Math.random() * SIGH_TEXTS.length)];
+    setSighText(sigh);
 
-    const handleMove = useCallback((direction: "left" | "right") => {
-        if (!isGameActive) return;
+    setTimeout(() => {
+      setIsSighing(false);
+      setSighText(null);
+    }, 800);
 
-        const moveAmount = 4;
-        const tiltAmount = direction === "left" ? -10 : 10;
+    // Sometimes show a thought when tapped
+    if (Math.random() > 0.6) {
+      showThought();
+    }
+  }, [showThought]);
 
-        setPenguinX(prev => {
-            const newX = direction === "left" ? prev - moveAmount : prev + moveAmount;
-            penguinXRef.current = newX;
-            return Math.max(-50, Math.min(50, newX));
-        });
+  // Prevent default touch behavior (scrolling)
+  useEffect(() => {
+    const preventScroll = (e: TouchEvent) => {
+      e.preventDefault();
+    };
 
-        setPenguinTilt(tiltAmount);
+    document.addEventListener('touchmove', preventScroll, { passive: false });
+    return () => document.removeEventListener('touchmove', preventScroll);
+  }, []);
 
-        if (tiltTimeoutRef.current) {
-            clearTimeout(tiltTimeoutRef.current);
-        }
-        tiltTimeoutRef.current = setTimeout(() => {
-            setPenguinTilt(0);
-        }, 150);
-    }, [isGameActive]);
+  // Main game loop - slow, aimless walking
+  useAnimationFrame((time) => {
+    const deltaTime = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 0;
+    lastTimeRef.current = time;
 
-    // Keyboard controls
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-                handleMove("left");
-            } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-                handleMove("right");
-            }
-        };
+    if (deltaTime > 0.1) return;
 
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [handleMove]);
+    // Slow, meaningless distance increment
+    const distanceIncrement = deltaTime * 0.15; // Very slow
+    const newDistance = distanceRef.current + distanceIncrement;
+    distanceRef.current = newDistance;
+    setDistance(newDistance);
 
-    // Main game loop
-    useAnimationFrame((time) => {
-        if (!isGameActive) return;
+    // Apply drift based on current direction (penguin wanders)
+    let driftAmount = 0;
+    if (direction === "left") driftAmount = -0.3;
+    if (direction === "right") driftAmount = 0.3;
 
-        const deltaTime = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 0;
-        lastTimeRef.current = time;
+    const driftEffect = driftAmount * deltaTime * 8;
+    let newX = penguinXRef.current + driftEffect;
 
-        if (deltaTime > 0.1) return;
+    // Keep penguin within bounds (but barely care)
+    newX = Math.max(-30, Math.min(30, newX));
+    penguinXRef.current = newX;
+    setPenguinX(newX);
 
-        // Increase distance
-        const distanceIncrement = deltaTime * 0.4;
-        const newDistance = distanceRef.current + distanceIncrement;
-        distanceRef.current = newDistance;
-        setDistance(newDistance);
+    // Random direction changes (penguin questions his path)
+    directionChangeTimerRef.current += deltaTime;
+    if (directionChangeTimerRef.current > 4 + Math.random() * 6) {
+      changeDirection();
+      directionChangeTimerRef.current = 0;
+    }
 
-        // Check victory
-        if (newDistance >= GOAL_DISTANCE) {
-            setIsGameActive(false);
-            const finalTime = (Date.now() - gameStartTimeRef.current) / 1000;
-            setGameEndState({ type: "victory", distance: GOAL_DISTANCE, time: finalTime });
-            return;
-        }
+    // Random existential thoughts
+    thoughtTimerRef.current += deltaTime;
+    if (thoughtTimerRef.current > 8 + Math.random() * 12) {
+      showThought();
+      thoughtTimerRef.current = 0;
+    }
+  });
 
-        // Apply wind drift
-        const windEffect = windForce * deltaTime * 15;
-        const newX = penguinXRef.current + windEffect;
-        penguinXRef.current = newX;
-        setPenguinX(newX);
+  return (
+    <div
+      className="relative w-full h-[100dvh] overflow-hidden nihilist-filter"
+      style={{
+        backgroundImage: "url('/assets/real-mountain.jpg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center bottom",
+        touchAction: "none"
+      }}
+      onTouchStart={handleTap}
+      onClick={handleTap}
+    >
+      {/* Existential overlay - desaturated, dark */}
+      <div className="absolute inset-0 z-10 existential-overlay pointer-events-none" />
 
-        // Check fail state
-        if (Math.abs(newX) > config.failThreshold) {
-            setIsGameActive(false);
-            const finalTime = (Date.now() - gameStartTimeRef.current) / 1000;
-            setGameEndState({ type: "defeat", distance: newDistance, time: finalTime });
-            return;
-        }
+      {/* Vignette for extra dread */}
+      <div className="absolute inset-0 z-10 vignette pointer-events-none" />
 
-        // Change wind periodically
-        windChangeTimerRef.current += deltaTime;
-        if (windChangeTimerRef.current > config.windInterval) {
-            updateWind();
-            windChangeTimerRef.current = 0;
-        }
-    });
+      {/* Fog layer */}
+      <div
+        className="absolute inset-0 z-10 pointer-events-none fog-layer opacity-20"
+        style={{
+          background: "linear-gradient(90deg, transparent 0%, rgba(50,50,60,0.3) 50%, transparent 100%)"
+        }}
+      />
 
-    useEffect(() => {
-        updateWind();
-        gameStartTimeRef.current = Date.now();
-    }, [updateWind]);
-
-    const progressPercent = (distance / GOAL_DISTANCE) * 100;
-
-    return (
+      {/* Tap feedback ripples */}
+      {tapFeedbacks.map(tap => (
         <div
-            className="relative w-full h-[100dvh] overflow-hidden bg-cover bg-center bg-no-repeat"
-            style={{
-                backgroundImage: "url('/assets/real-mountain.jpg')",
-                backgroundPosition: "center bottom",
-                touchAction: "none"
-            }}
+          key={tap.id}
+          className="absolute z-50 w-16 h-16 rounded-full border-2 border-gray-400/50 tap-feedback pointer-events-none"
+          style={{
+            left: tap.x - 32,
+            top: tap.y - 32,
+          }}
+        />
+      ))}
+
+      {/* THE PENGUIN - slouched and sad */}
+      <div className="absolute inset-0 z-20 pointer-events-none">
+        <motion.div
+          className="absolute left-1/2 -translate-x-1/2 bottom-[15%]"
+          animate={{
+            x: penguinX * 3,
+          }}
+          transition={{
+            x: { type: "spring", stiffness: 50, damping: 20 },
+          }}
         >
-            {/* ============ INVISIBLE TAP ZONES ============ */}
-            <div
-                className="absolute left-0 top-0 w-1/2 h-full z-50 cursor-pointer"
-                onTouchStart={() => handleMove("left")}
-                onClick={() => handleMove("left")}
+          {/* Waddle animation container */}
+          <motion.div
+            className={`relative w-32 h-48 md:w-40 md:h-56 slouched ${isSighing ? 'sigh-animation' : 'waddle-animation'}`}
+          >
+            <Image
+              src="/assets/back.png"
+              alt="Depressed Penguin"
+              fill
+              className="object-contain grayscale brightness-[0.4] contrast-125"
+              style={{
+                filter: "grayscale(100%) brightness(0.4) contrast(1.2)"
+              }}
             />
+          </motion.div>
+
+          {/* Sigh text */}
+          {sighText && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="absolute -top-8 left-1/2 -translate-x-1/2 text-gray-400 text-sm font-mono whitespace-nowrap"
+            >
+              {sighText}
+            </motion.div>
+          )}
+
+          {/* Thought bubble */}
+          {currentThought && (
             <div
-                className="absolute right-0 top-0 w-1/2 h-full z-50 cursor-pointer"
-                onTouchStart={() => handleMove("right")}
-                onClick={() => handleMove("right")}
-            />
-
-            {/* ============ COLOR GRADING OVERLAY (The Glue) ============ */}
-            <div className="absolute inset-0 z-10 bg-blue-900/20 pointer-events-none" />
-
-            {/* ============ WIND VISUAL ============ */}
-            {Math.abs(windForce) > 0.3 && (
-                <motion.div
-                    className="absolute inset-0 z-15 pointer-events-none"
-                    style={{
-                        background: windForce < 0
-                            ? "linear-gradient(to left, transparent 50%, rgba(180,200,230,0.4) 100%)"
-                            : "linear-gradient(to right, transparent 50%, rgba(180,200,230,0.4) 100%)",
-                    }}
-                    animate={{ opacity: [0.3, 0.7, 0.3] }}
-                    transition={{ duration: 0.6, repeat: Infinity }}
-                />
-            )}
-
-            {/* ============ THE PENGUIN (Aligned to Footprints) ============ */}
-            <div className="absolute inset-0 z-20 pointer-events-none">
-                <motion.div
-                    className="absolute left-1/2 -translate-x-1/2 bottom-[10%]"
-                    style={{
-                        x: `${penguinX}vw`,
-                        scale: penguinScale,
-                        rotate: penguinTilt,
-                    }}
-                    transition={{
-                        x: { type: "spring", stiffness: 300, damping: 30 },
-                        rotate: { duration: 0.1 },
-                        scale: { type: "tween", duration: 0.3 }
-                    }}
-                >
-                    {/* Walking animation */}
-                    <motion.div
-                        className="relative w-32 h-48 md:w-48 md:h-64"
-                        animate={{ y: [0, -5, 0] }}
-                        transition={{ duration: 0.4, repeat: Infinity, ease: "easeInOut" }}
-                    >
-                        <Image
-                            src="/assets/back.png"
-                            alt="Walker"
-                            fill
-                            className="object-contain mix-blend-multiply grayscale brightness-50 contrast-125"
-                        />
-                    </motion.div>
-                </motion.div>
+              key={currentThought.id}
+              className="absolute -top-20 left-1/2 -translate-x-1/2 thought-bubble"
+            >
+              <div className="relative bg-gray-800/80 text-gray-400 px-4 py-2 rounded-lg text-xs md:text-sm font-mono max-w-[200px] text-center">
+                {currentThought.text}
+                {/* Thought bubble tail */}
+                <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-gray-800/80" />
+              </div>
             </div>
+          )}
+        </motion.div>
+      </div>
 
-            {/* ============ HUD ============ */}
-            <div className="fixed top-6 left-6 z-40 flex flex-col space-y-2 text-xs md:text-sm font-bold font-mono tracking-widest mix-blend-difference text-white">
-                <div>DISTANCE: {distance.toFixed(2)} / {GOAL_DISTANCE} KM</div>
-                <div>WIND: <span className={Math.abs(windForce) > 0.5 ? "text-red-400" : "text-green-400"}>{windStatus}</span></div>
-                <div className="text-[10px] opacity-70">{difficulty} • ← A / D →</div>
-            </div>
-
-            {/* ============ PROGRESS BAR ============ */}
-            <div className="fixed top-0 left-0 right-0 z-40 h-1.5 bg-white/20">
-                <motion.div
-                    className="h-full bg-white"
-                    style={{ width: `${progressPercent}%` }}
-                />
-            </div>
-
-            {/* ============ GOAL INDICATOR ============ */}
-            <div className="fixed top-6 right-6 z-40 font-mono text-xs md:text-sm font-bold tracking-widest mix-blend-difference text-white">
-                {(GOAL_DISTANCE - distance).toFixed(1)} KM LEFT
-            </div>
-
-            {/* ============ POSITION BAR ============ */}
-            <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-48 h-2 bg-white/30 rounded-full overflow-hidden backdrop-blur-sm">
-                <motion.div
-                    className="absolute top-0 h-full w-4 bg-white rounded-full shadow-lg"
-                    style={{ left: `calc(50% + ${penguinX}% - 8px)` }}
-                />
-                <div className="absolute left-0 top-0 w-[10%] h-full bg-red-500/50" />
-                <div className="absolute right-0 top-0 w-[10%] h-full bg-red-500/50" />
-            </div>
-
-            {/* ============ TAP HINTS ============ */}
-            <div className="md:hidden fixed bottom-14 left-4 z-40 text-xs font-mono text-white/50 pointer-events-none">← TAP</div>
-            <div className="md:hidden fixed bottom-14 right-4 z-40 text-xs font-mono text-white/50 pointer-events-none">TAP →</div>
+      {/* HUD - Apathetic distance counter */}
+      <div className="fixed top-6 left-6 z-40 font-mono text-gray-500 apathetic-counter">
+        <div className="text-xs tracking-widest opacity-50">DISTANCE (NOT THAT IT MATTERS)</div>
+        <div className="text-2xl md:text-3xl font-bold tracking-wider">
+          {distance.toFixed(2)} <span className="text-xs opacity-50">m</span>
         </div>
-    );
+      </div>
+
+      {/* Direction indicator */}
+      <div className="fixed top-6 right-6 z-40 font-mono text-gray-600 text-xs tracking-widest">
+        <div className="opacity-50">HEADING</div>
+        <div className="text-sm">
+          {direction === "left" && "← nowhere in particular"}
+          {direction === "center" && "forward... probably"}
+          {direction === "right" && "→ somewhere, maybe"}
+        </div>
+      </div>
+
+      {/* Mobile tap hint */}
+      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40 text-gray-600 text-xs font-mono tracking-widest text-center">
+        <div className="opacity-40">TAP ANYWHERE</div>
+        <div className="opacity-30 text-[10px]">(it won't help)</div>
+      </div>
+
+      {/* Existential quote at bottom */}
+      <div className="fixed bottom-4 left-4 right-4 z-30 text-center">
+        <p className="text-gray-600/40 text-[10px] font-mono tracking-widest">
+          "THE PENGUIN WALKS NOT BECAUSE HE HAS A DESTINATION, BUT BECAUSE HE HAS FEET"
+        </p>
+      </div>
+    </div>
+  );
 }
