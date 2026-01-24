@@ -8,8 +8,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PENGUIN",
-  description: "UNTIL DEATH, ALL DEFEAT IS PSYCHOLOGICAL.",
+  title: "But Why | A Penguin Walking Simulator",
+  description: "A nihilist penguin walks. Not toward anything. Not away from anything. Based on the viral depressed penguin meme.",
 };
 
 export default function RootLayout({
@@ -20,7 +20,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistMono.variable} font-mono antialiased bg-[#F5F9FC] text-black h-screen overflow-hidden`}
+        className={`${geistMono.variable} font-mono antialiased bg-[#1a1a1a] text-gray-400 h-screen overflow-hidden`}
       >
         {children}
       </body>
