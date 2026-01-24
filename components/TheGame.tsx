@@ -31,7 +31,23 @@ const EXISTENTIAL_THOUGHTS = [
   "...cold like my prospects",
 ];
 
-// Sigh sounds (visual text representations)
+// Philosophical quotes when hitting obstacles
+const OBSTACLE_PHILOSOPHY = [
+  "Ah yes, another metaphor for life",
+  "Naturally.",
+  "Of course. Why not.",
+  "This was inevitable",
+  "Sisyphus would understand",
+  "Add it to the list",
+  "Expected nothing, still disappointed",
+  "The universe is consistent, at least",
+  "Another day, another obstacle",
+  "Life finds a way... to be difficult",
+  "Peak existence right here",
+  "Camus was right",
+];
+
+// Sigh sounds
 const SIGH_TEXTS = [
   "*sigh*",
   "*heavy sigh*",
@@ -41,7 +57,7 @@ const SIGH_TEXTS = [
   "*dejected sigh*",
 ];
 
-// Absurdist obstacles representing life's struggles
+// Absurdist obstacles
 const OBSTACLE_TYPES = [
   { text: "RESPONSIBILITIES", emoji: "📋", size: "large" },
   { text: "EXPECTATIONS", emoji: "👀", size: "large" },
@@ -65,7 +81,29 @@ const OBSTACLE_TYPES = [
   { text: "EXERCISE", emoji: "🏃", size: "small", ironic: true },
 ];
 
-// Reactions when obstacle passes through penguin
+// Collectible types
+const COLLECTIBLE_TYPES = [
+  { type: "coffee", emoji: "☕", text: "COFFEE", dreadReduction: 15, message: "*caffeine hits*... briefly helpful" },
+  { type: "coffee", emoji: "☕", text: "COFFEE", dreadReduction: 15, message: "Ah yes, the corporate fuel" },
+  { type: "fish", emoji: "🐟", text: "FISH", dreadReduction: 20, message: "*eats fish*... still empty inside" },
+  { type: "fish", emoji: "🐟", text: "FISH", dreadReduction: 20, message: "Comfort food. Emphasis on comfort." },
+  { type: "therapy", emoji: "🧊", text: "THERAPY ICE", dreadReduction: 35, message: "A moment of clarity... fleeting" },
+  { type: "therapy", emoji: "🧊", text: "THERAPY ICE", dreadReduction: 35, message: "*processes emotions*... for now" },
+  { type: "nap", emoji: "💤", text: "MICRO NAP", dreadReduction: 25, message: "2 seconds of peace" },
+  { type: "meme", emoji: "📱", text: "RELATABLE MEME", dreadReduction: 10, message: "Others suffer too. Oddly comforting." },
+];
+
+// Breakdown quotes
+const BREAKDOWN_QUOTES = [
+  "I need to stop and question everything.",
+  "Why am I doing this again?",
+  "The weight of existence is... heavy.",
+  "Is this all there is?",
+  "I've forgotten what I'm walking toward.",
+  "Maybe stopping is the answer.",
+];
+
+// Reactions
 const OBSTACLE_REACTIONS = [
   "*unbothered*",
   "*doesn't notice*",
@@ -74,12 +112,10 @@ const OBSTACLE_REACTIONS = [
   "*seen worse*",
   "*not today*",
   "*meh*",
-  "...",
   "*barely registers*",
   "*numb to it*",
 ];
 
-// Annoyed dodge reactions
 const DODGE_REACTIONS = [
   "*annoyed shuffle*",
   "*reluctant sidestep*",
@@ -111,10 +147,23 @@ interface Obstacle {
   passed: boolean;
 }
 
+interface Collectible {
+  id: number;
+  type: typeof COLLECTIBLE_TYPES[number];
+  x: number;
+  y: number;
+  collected: boolean;
+}
+
 interface Reaction {
   id: number;
   text: string;
   x: number;
+}
+
+interface PhilosophyQuote {
+  id: number;
+  text: string;
 }
 
 export default function TheGame() {
@@ -127,77 +176,117 @@ export default function TheGame() {
   const [sighText, setSighText] = useState<string | null>(null);
   const [direction, setDirection] = useState<"left" | "center" | "right">("center");
   const [obstacles, setObstacles] = useState<Obstacle[]>([]);
+  const [collectibles, setCollectibles] = useState<Collectible[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [isDodging, setIsDodging] = useState(false);
   const [obstaclesPassed, setObstaclesPassed] = useState(0);
 
-  // Refs for animation frame
+  // Existential Dread system
+  const [dread, setDread] = useState(0); // 0-100
+  const [isBreakdown, setIsBreakdown] = useState(false);
+  const [breakdownQuote, setBreakdownQuote] = useState("");
+  const [philosophyQuote, setPhilosophyQuote] = useState<PhilosophyQuote | null>(null);
+  const [collectMessage, setCollectMessage] = useState<string | null>(null);
+  const [breaksTaken, setBreaksTaken] = useState(0);
+  const [keptGoingCount, setKeptGoingCount] = useState(0);
+
+  // Refs
   const distanceRef = useRef(0);
   const lastTimeRef = useRef(0);
   const penguinXRef = useRef(0);
+  const dreadRef = useRef(0);
   const directionChangeTimerRef = useRef(0);
   const thoughtTimerRef = useRef(0);
   const obstacleTimerRef = useRef(0);
+  const collectibleTimerRef = useRef(0);
   const tapIdRef = useRef(0);
   const thoughtIdRef = useRef(0);
   const obstacleIdRef = useRef(0);
+  const collectibleIdRef = useRef(0);
   const reactionIdRef = useRef(0);
+  const philosophyIdRef = useRef(0);
 
-  // Random direction change (penguin questions his path)
+  // Calculate slouch based on dread (more dread = more slouched)
+  const slouchAmount = 0.95 - (dread / 100) * 0.1; // 0.95 to 0.85
+  const brightnessAmount = 0.4 - (dread / 100) * 0.15; // gets darker with dread
+
+  // Random direction change
   const changeDirection = useCallback(() => {
     const directions: ("left" | "center" | "right")[] = ["left", "center", "right"];
     const newDirection = directions[Math.floor(Math.random() * directions.length)];
     setDirection(newDirection);
   }, []);
 
-  // Show a random existential thought
+  // Show existential thought
   const showThought = useCallback(() => {
     const thought = EXISTENTIAL_THOUGHTS[Math.floor(Math.random() * EXISTENTIAL_THOUGHTS.length)];
     const id = thoughtIdRef.current++;
     setCurrentThought({ id, text: thought });
-
     setTimeout(() => {
       setCurrentThought(prev => prev?.id === id ? null : prev);
     }, 3000);
+  }, []);
+
+  // Show philosophy quote (when hitting obstacles)
+  const showPhilosophy = useCallback(() => {
+    const quote = OBSTACLE_PHILOSOPHY[Math.floor(Math.random() * OBSTACLE_PHILOSOPHY.length)];
+    const id = philosophyIdRef.current++;
+    setPhilosophyQuote({ id, text: quote });
+    setTimeout(() => {
+      setPhilosophyQuote(prev => prev?.id === id ? null : prev);
+    }, 2500);
   }, []);
 
   // Show reaction text
   const showReaction = useCallback((text: string, xPos: number) => {
     const id = reactionIdRef.current++;
     setReactions(prev => [...prev, { id, text, x: xPos }]);
-
     setTimeout(() => {
       setReactions(prev => prev.filter(r => r.id !== id));
     }, 1500);
   }, []);
 
-  // Spawn a new obstacle
+  // Spawn obstacle
   const spawnObstacle = useCallback(() => {
     const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
     const side = Math.random() > 0.5 ? "left" : "right";
     const id = obstacleIdRef.current++;
-
     const obstacle: Obstacle = {
       id,
       type,
       x: side === "left" ? -150 : window.innerWidth + 150,
-      y: 30 + Math.random() * 40, // percentage from bottom
+      y: 30 + Math.random() * 40,
       side,
-      speed: 40 + Math.random() * 30, // pixels per second
+      speed: 40 + Math.random() * 30,
       passed: false,
     };
-
     setObstacles(prev => [...prev, obstacle]);
   }, []);
 
-  // Handle tap - penguin sighs and keeps walking
+  // Spawn collectible
+  const spawnCollectible = useCallback(() => {
+    const type = COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
+    const side = Math.random() > 0.5 ? "left" : "right";
+    const id = collectibleIdRef.current++;
+    const collectible: Collectible = {
+      id,
+      type,
+      x: side === "left" ? -100 : window.innerWidth + 100,
+      y: 25 + Math.random() * 35,
+      collected: false,
+    };
+    setCollectibles(prev => [...prev, collectible]);
+  }, []);
+
+  // Handle tap
   const handleTap = useCallback((e: React.TouchEvent | React.MouseEvent) => {
+    if (isBreakdown) return;
+
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
 
     const id = tapIdRef.current++;
     setTapFeedbacks(prev => [...prev, { id, x: clientX, y: clientY }]);
-
     setTimeout(() => {
       setTapFeedbacks(prev => prev.filter(t => t.id !== id));
     }, 600);
@@ -214,32 +303,64 @@ export default function TheGame() {
     if (Math.random() > 0.6) {
       showThought();
     }
+  }, [showThought, isBreakdown]);
+
+  // Handle breakdown choices
+  const handleKeepGoing = useCallback(() => {
+    setIsBreakdown(false);
+    setDread(60); // Reduced but not gone
+    dreadRef.current = 60;
+    setKeptGoingCount(prev => prev + 1);
+    showThought();
   }, [showThought]);
 
-  // Prevent default touch behavior
+  const handleTakeBreak = useCallback(() => {
+    setIsBreakdown(false);
+    setDread(30); // More recovery
+    dreadRef.current = 30;
+    setBreaksTaken(prev => prev + 1);
+    setCollectMessage("*took a moment*... marginally better");
+    setTimeout(() => setCollectMessage(null), 2000);
+  }, []);
+
+  // Prevent scrolling
   useEffect(() => {
     const preventScroll = (e: TouchEvent) => {
       e.preventDefault();
     };
-
     document.addEventListener('touchmove', preventScroll, { passive: false });
     return () => document.removeEventListener('touchmove', preventScroll);
   }, []);
 
   // Main game loop
   useAnimationFrame((time) => {
+    if (isBreakdown) return;
+
     const deltaTime = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 0;
     lastTimeRef.current = time;
-
     if (deltaTime > 0.1) return;
 
-    // Slow distance increment
+    // Distance increment
     const distanceIncrement = deltaTime * 0.15;
     const newDistance = distanceRef.current + distanceIncrement;
     distanceRef.current = newDistance;
     setDistance(newDistance);
 
-    // Apply drift based on direction
+    // DREAD INCREASES as penguin walks (life is exhausting)
+    const dreadIncrement = deltaTime * 2; // Fills up over ~50 seconds
+    const newDread = Math.min(100, dreadRef.current + dreadIncrement);
+    dreadRef.current = newDread;
+    setDread(newDread);
+
+    // Check for breakdown
+    if (newDread >= 100) {
+      setIsBreakdown(true);
+      const quote = BREAKDOWN_QUOTES[Math.floor(Math.random() * BREAKDOWN_QUOTES.length)];
+      setBreakdownQuote(quote);
+      return;
+    }
+
+    // Direction drift
     let driftAmount = 0;
     if (direction === "left") driftAmount = -0.3;
     if (direction === "right") driftAmount = 0.3;
@@ -257,9 +378,10 @@ export default function TheGame() {
       directionChangeTimerRef.current = 0;
     }
 
-    // Random thoughts
+    // Random thoughts (more frequent at high dread)
     thoughtTimerRef.current += deltaTime;
-    if (thoughtTimerRef.current > 8 + Math.random() * 12) {
+    const thoughtThreshold = 8 - (dreadRef.current / 100) * 4; // 8s to 4s
+    if (thoughtTimerRef.current > thoughtThreshold + Math.random() * 8) {
       showThought();
       thoughtTimerRef.current = 0;
     }
@@ -271,11 +393,18 @@ export default function TheGame() {
       obstacleTimerRef.current = 0;
     }
 
+    // Spawn collectibles (less frequent)
+    collectibleTimerRef.current += deltaTime;
+    if (collectibleTimerRef.current > 8 + Math.random() * 7) {
+      spawnCollectible();
+      collectibleTimerRef.current = 0;
+    }
+
+    const screenCenter = typeof window !== 'undefined' ? window.innerWidth / 2 : 500;
+    const penguinScreenX = screenCenter + penguinXRef.current * 3;
+
     // Update obstacles
     setObstacles(prev => {
-      const screenCenter = typeof window !== 'undefined' ? window.innerWidth / 2 : 500;
-      const penguinScreenX = screenCenter + penguinXRef.current * 3;
-
       return prev.map(obs => {
         let newObsX = obs.x;
         if (obs.side === "left") {
@@ -284,33 +413,36 @@ export default function TheGame() {
           newObsX -= obs.speed * deltaTime;
         }
 
-        // Check if obstacle passes through penguin area
         const passingThrough = Math.abs(newObsX - penguinScreenX) < 80;
 
         if (passingThrough && !obs.passed) {
-          // 30% chance to dodge, 70% chance to walk through
           const willDodge = Math.random() > 0.7;
 
           if (willDodge) {
-            // Annoyed dodge
             setIsDodging(true);
             const dodgeDir = obs.side === "left" ? 8 : -8;
             penguinXRef.current = Math.max(-30, Math.min(30, penguinXRef.current + dodgeDir));
             setPenguinX(penguinXRef.current);
-
             const reaction = DODGE_REACTIONS[Math.floor(Math.random() * DODGE_REACTIONS.length)];
             showReaction(reaction, penguinScreenX);
-
             setTimeout(() => setIsDodging(false), 500);
           } else {
-            // Walk through unbothered
             const reaction = OBSTACLE_REACTIONS[Math.floor(Math.random() * OBSTACLE_REACTIONS.length)];
             showReaction(reaction, penguinScreenX);
           }
 
+          // Add dread when hitting obstacles
+          const dreadIncrease = obs.type.size === "large" ? 8 : obs.type.size === "medium" ? 5 : 3;
+          dreadRef.current = Math.min(100, dreadRef.current + dreadIncrease);
+          setDread(dreadRef.current);
+
+          // Show philosophy quote
+          if (Math.random() > 0.5) {
+            showPhilosophy();
+          }
+
           setObstaclesPassed(p => p + 1);
 
-          // Sometimes trigger a thought when obstacle passes
           if (Math.random() > 0.6) {
             setTimeout(() => showThought(), 500);
           }
@@ -320,9 +452,39 @@ export default function TheGame() {
 
         return { ...obs, x: newObsX };
       }).filter(obs => {
-        // Remove obstacles that have gone off screen
         if (obs.side === "left" && obs.x > (typeof window !== 'undefined' ? window.innerWidth + 200 : 1200)) return false;
         if (obs.side === "right" && obs.x < -200) return false;
+        return true;
+      });
+    });
+
+    // Update collectibles
+    setCollectibles(prev => {
+      return prev.map(col => {
+        let newColX = col.x;
+        // Collectibles drift slowly toward center
+        if (col.x < screenCenter) {
+          newColX += 50 * deltaTime;
+        } else {
+          newColX -= 50 * deltaTime;
+        }
+
+        const nearPenguin = Math.abs(newColX - penguinScreenX) < 60;
+
+        if (nearPenguin && !col.collected) {
+          // Collect it!
+          dreadRef.current = Math.max(0, dreadRef.current - col.type.dreadReduction);
+          setDread(dreadRef.current);
+          setCollectMessage(col.type.message);
+          setTimeout(() => setCollectMessage(null), 2500);
+
+          return { ...col, x: newColX, collected: true };
+        }
+
+        return { ...col, x: newColX };
+      }).filter(col => {
+        if (col.collected) return false;
+        if (col.x > window.innerWidth + 150 || col.x < -150) return false;
         return true;
       });
     });
@@ -340,11 +502,9 @@ export default function TheGame() {
       onTouchStart={handleTap}
       onClick={handleTap}
     >
-      {/* Existential overlay */}
+      {/* Overlays */}
       <div className="absolute inset-0 z-10 existential-overlay pointer-events-none" />
       <div className="absolute inset-0 z-10 vignette pointer-events-none" />
-
-      {/* Fog layer */}
       <div
         className="absolute inset-0 z-10 pointer-events-none fog-layer opacity-20"
         style={{
@@ -352,7 +512,15 @@ export default function TheGame() {
         }}
       />
 
-      {/* Tap feedback ripples */}
+      {/* Dread overlay - gets redder as dread increases */}
+      <div
+        className="absolute inset-0 z-10 pointer-events-none transition-opacity duration-1000"
+        style={{
+          background: `radial-gradient(circle, transparent 30%, rgba(80, 20, 20, ${dread / 200}) 100%)`,
+        }}
+      />
+
+      {/* Tap feedback */}
       {tapFeedbacks.map(tap => (
         <div
           key={tap.id}
@@ -361,7 +529,38 @@ export default function TheGame() {
         />
       ))}
 
-      {/* OBSTACLES - Life's struggles floating across */}
+      {/* COLLECTIBLES */}
+      <AnimatePresence>
+        {collectibles.map(col => (
+          <motion.div
+            key={col.id}
+            initial={{ opacity: 0, scale: 0 }}
+            animate={{
+              opacity: 0.9,
+              scale: [1, 1.1, 1],
+              y: [0, -8, 0],
+            }}
+            exit={{ opacity: 0, scale: 1.5 }}
+            transition={{
+              scale: { duration: 1.5, repeat: Infinity },
+              y: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+            }}
+            className="absolute z-25 pointer-events-none"
+            style={{
+              left: col.x,
+              bottom: `${col.y}%`,
+              transform: 'translateX(-50%)'
+            }}
+          >
+            <div className="flex flex-col items-center gap-1 px-3 py-2 rounded-full bg-gray-900/60 border border-gray-500/40 backdrop-blur-sm">
+              <span className="text-2xl">{col.type.emoji}</span>
+              <span className="text-[8px] font-mono text-gray-400 tracking-wider">{col.type.text}</span>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {/* OBSTACLES */}
       <AnimatePresence>
         {obstacles.map(obs => (
           <motion.div
@@ -405,7 +604,40 @@ export default function TheGame() {
         ))}
       </AnimatePresence>
 
-      {/* Reaction texts floating up */}
+      {/* Philosophy quote overlay */}
+      <AnimatePresence>
+        {philosophyQuote && (
+          <motion.div
+            key={philosophyQuote.id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="fixed top-1/3 left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+          >
+            <div className="bg-black/70 text-gray-300 px-6 py-3 rounded-lg font-mono text-sm italic border border-gray-600/30">
+              "{philosophyQuote.text}"
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Collect message */}
+      <AnimatePresence>
+        {collectMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="fixed top-1/2 left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+          >
+            <div className="bg-gray-800/80 text-green-400/80 px-4 py-2 rounded-lg font-mono text-xs border border-green-900/30">
+              {collectMessage}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Reactions */}
       <AnimatePresence>
         {reactions.map(reaction => (
           <motion.div
@@ -415,11 +647,7 @@ export default function TheGame() {
             exit={{ opacity: 0, y: -50 }}
             transition={{ duration: 1 }}
             className="absolute z-30 pointer-events-none"
-            style={{
-              left: reaction.x,
-              bottom: '25%',
-              transform: 'translateX(-50%)'
-            }}
+            style={{ left: reaction.x, bottom: '25%', transform: 'translateX(-50%)' }}
           >
             <span className="text-xs font-mono text-gray-400 italic whitespace-nowrap">
               {reaction.text}
@@ -441,16 +669,21 @@ export default function TheGame() {
             rotate: { duration: 0.2 },
           }}
         >
-          {/* Waddle animation container */}
           <motion.div
-            className={`relative w-32 h-48 md:w-40 md:h-56 slouched ${isSighing ? 'sigh-animation' : 'waddle-animation'}`}
+            className={`relative w-32 h-48 md:w-40 md:h-56 ${isSighing ? 'sigh-animation' : 'waddle-animation'}`}
+            style={{
+              transform: `scaleY(${slouchAmount})`,
+              transformOrigin: 'bottom center'
+            }}
           >
             <Image
               src="/assets/back.png"
               alt="Depressed Penguin"
               fill
-              className="object-contain grayscale brightness-[0.4] contrast-125"
-              style={{ filter: "grayscale(100%) brightness(0.4) contrast(1.2)" }}
+              className="object-contain"
+              style={{
+                filter: `grayscale(100%) brightness(${brightnessAmount}) contrast(1.2)`
+              }}
             />
           </motion.div>
 
@@ -489,20 +722,49 @@ export default function TheGame() {
         </motion.div>
       </div>
 
-      {/* HUD - Apathetic stats */}
+      {/* ============ EXISTENTIAL DREAD BAR ============ */}
+      <div className="fixed top-20 left-6 z-40 w-48">
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-[10px] font-mono text-gray-500 tracking-widest">EXISTENTIAL DREAD</span>
+          <span className="text-[10px] font-mono text-gray-600">{Math.floor(dread)}%</span>
+        </div>
+        <div className="h-3 bg-gray-800/60 rounded-full overflow-hidden border border-gray-700/50">
+          <motion.div
+            className="h-full rounded-full"
+            style={{
+              width: `${dread}%`,
+              background: dread > 80
+                ? 'linear-gradient(90deg, #7f1d1d, #991b1b)'
+                : dread > 50
+                  ? 'linear-gradient(90deg, #78350f, #92400e)'
+                  : 'linear-gradient(90deg, #374151, #4b5563)'
+            }}
+            transition={{ duration: 0.3 }}
+          />
+        </div>
+        <div className="mt-1 text-[8px] font-mono text-gray-600 italic">
+          {dread < 30 && "manageable... for now"}
+          {dread >= 30 && dread < 50 && "the weight builds"}
+          {dread >= 50 && dread < 70 && "everything feels heavy"}
+          {dread >= 70 && dread < 90 && "approaching critical mass"}
+          {dread >= 90 && "imminent breakdown"}
+        </div>
+      </div>
+
+      {/* HUD */}
       <div className="fixed top-6 left-6 z-40 font-mono text-gray-500">
         <div className="apathetic-counter">
-          <div className="text-[10px] tracking-widest opacity-50">DISTANCE (NOT THAT IT MATTERS)</div>
+          <div className="text-[10px] tracking-widest opacity-50">DISTANCE (MEANINGLESS)</div>
           <div className="text-2xl md:text-3xl font-bold tracking-wider">
             {distance.toFixed(2)} <span className="text-xs opacity-50">m</span>
           </div>
         </div>
-        <div className="mt-3 text-[10px] tracking-widest opacity-40">
-          LIFE OBSTACLES IGNORED: {obstaclesPassed}
+        <div className="mt-1 text-[10px] tracking-widest opacity-40">
+          OBSTACLES IGNORED: {obstaclesPassed}
         </div>
       </div>
 
-      {/* Direction indicator */}
+      {/* Stats */}
       <div className="fixed top-6 right-6 z-40 font-mono text-gray-600 text-xs tracking-widest text-right">
         <div className="opacity-50">HEADING</div>
         <div className="text-sm">
@@ -510,20 +772,77 @@ export default function TheGame() {
           {direction === "center" && "forward-ish"}
           {direction === "right" && "→ nowhere"}
         </div>
+        <div className="mt-2 text-[10px] opacity-40">
+          <div>BREAKS TAKEN: {breaksTaken}</div>
+          <div>KEPT GOING: {keptGoingCount}</div>
+        </div>
       </div>
 
-      {/* Mobile tap hint */}
+      {/* Tap hint */}
       <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40 text-gray-600 text-xs font-mono tracking-widest text-center">
         <div className="opacity-40">TAP TO SIGH</div>
-        <div className="opacity-30 text-[10px]">(it won't change anything)</div>
+        <div className="opacity-30 text-[10px]">(collect ☕🐟🧊 to reduce dread)</div>
       </div>
 
-      {/* Existential quote */}
+      {/* Quote */}
       <div className="fixed bottom-4 left-4 right-4 z-30 text-center">
         <p className="text-gray-600/40 text-[10px] font-mono tracking-widest">
-          "OBSTACLES COME AND GO. THE PENGUIN REMAINS INDIFFERENT."
+          "BURNOUT IS NOT A BADGE OF HONOR. BUT HERE WE ARE."
         </p>
       </div>
+
+      {/* ============ BREAKDOWN MODAL ============ */}
+      <AnimatePresence>
+        {isBreakdown && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-gray-900 border border-gray-700 rounded-xl p-8 max-w-md mx-4 text-center"
+            >
+              <div className="text-4xl mb-4">🐧</div>
+              <h2 className="text-xl font-mono text-gray-300 mb-2 tracking-wider">
+                DREAD METER FULL
+              </h2>
+              <p className="text-gray-500 font-mono text-sm mb-6 italic">
+                "{breakdownQuote}"
+              </p>
+
+              <div className="space-y-3">
+                <button
+                  onClick={handleKeepGoing}
+                  className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-300 text-sm tracking-wider transition-colors"
+                >
+                  KEEP GOING ANYWAY
+                  <span className="block text-[10px] text-gray-500 mt-1">
+                    (reduce dread to 60%, gain existential resilience)
+                  </span>
+                </button>
+
+                <button
+                  onClick={handleTakeBreak}
+                  className="w-full py-3 px-6 bg-gray-800/50 hover:bg-gray-700/50 border border-dashed border-gray-600 rounded-lg font-mono text-gray-400 text-sm tracking-wider transition-colors"
+                >
+                  TAKE A BREAK
+                  <span className="block text-[10px] text-gray-500 mt-1">
+                    (reduce dread to 30%, it's okay to rest)
+                  </span>
+                </button>
+              </div>
+
+              <p className="mt-6 text-[10px] text-gray-600 font-mono">
+                Either choice is valid. The march continues regardless.
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
