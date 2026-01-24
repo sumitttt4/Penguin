@@ -132,6 +132,33 @@ const AMBIENT_THOUGHTS = [
   "silence speaks volumes here",
 ];
 
+// Reunion dialogue sequence
+const REUNION_DIALOGUE = [
+  { speaker: "rescuer", text: "Oh hey, you made it.", delay: 0 },
+  { speaker: "penguin", text: "...yeah.", delay: 1500 },
+  { speaker: "narrator", text: "*awkward silence*", delay: 3000 },
+  { speaker: "rescuer", text: "That was... quite a walk.", delay: 5000 },
+  { speaker: "penguin", text: "...", delay: 6500 },
+  { speaker: "rescuer", text: "I brought fish.", delay: 8000 },
+  { speaker: "penguin", text: "...thanks.", delay: 9500 },
+  { speaker: "narrator", text: "*penguin takes fish*", delay: 11000 },
+  { speaker: "narrator", text: "*slight smile*", delay: 12500 },
+];
+
+// "Was it worth it?" philosophical responses
+const WORTH_IT_RESPONSES = [
+  { answer: "The journey itself was the destination. Or whatever.", mood: "philosophical" },
+  { answer: "You walked 70m. That's 70m more than staying still.", mood: "practical" },
+  { answer: "Worth is a construct. But you did it anyway.", mood: "nihilist" },
+  { answer: "The penguin smiled at the end. That's something.", mood: "hopeful" },
+  { answer: "Camus would say yes. Sartre would overthink it.", mood: "pretentious" },
+  { answer: "You kept going. That's the only answer that matters.", mood: "sincere" },
+  { answer: "Fish was involved. So... probably?", mood: "practical" },
+  { answer: "The void doesn't answer. But you're still here.", mood: "existential" },
+  { answer: "70m of walking. 0m of giving up. Math checks out.", mood: "optimistic" },
+  { answer: "Maybe the real 70m was the dread we processed along the way.", mood: "meta" },
+];
+
 // Reactions
 const OBSTACLE_REACTIONS = [
   "*unbothered*",
@@ -225,6 +252,15 @@ export default function TheGame() {
   const [isPaused, setIsPaused] = useState(false);
   const [ambientThought, setAmbientThought] = useState(AMBIENT_THOUGHTS[0]);
   const [gameComplete, setGameComplete] = useState(false);
+
+  // Reunion scene
+  const [reunionPhase, setReunionPhase] = useState<"dialogue" | "stats" | "response">("dialogue");
+  const [dialogueIndex, setDialogueIndex] = useState(0);
+  const [showFish, setShowFish] = useState(false);
+  const [penguinSmiling, setPenguinSmiling] = useState(false);
+  const [worthItResponse, setWorthItResponse] = useState<typeof WORTH_IT_RESPONSES[number] | null>(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const gameStartTimeRef = useRef(Date.now());
 
   // Refs
   const distanceRef = useRef(0);
@@ -368,6 +404,48 @@ export default function TheGame() {
     };
     document.addEventListener('touchmove', preventScroll, { passive: false });
     return () => document.removeEventListener('touchmove', preventScroll);
+  }, []);
+
+  // Reunion dialogue progression
+  useEffect(() => {
+    if (!gameComplete || reunionPhase !== "dialogue") return;
+
+    // Calculate elapsed time when game completes
+    setElapsedTime(Math.floor((Date.now() - gameStartTimeRef.current) / 1000));
+
+    const timers: NodeJS.Timeout[] = [];
+
+    REUNION_DIALOGUE.forEach((line, index) => {
+      const timer = setTimeout(() => {
+        setDialogueIndex(index);
+
+        // Show fish at the right moment
+        if (line.text.includes("brought fish")) {
+          setTimeout(() => setShowFish(true), 500);
+        }
+
+        // Penguin smiles at the end
+        if (line.text.includes("slight smile")) {
+          setPenguinSmiling(true);
+        }
+      }, line.delay);
+      timers.push(timer);
+    });
+
+    // Auto-advance to stats after dialogue
+    const statsTimer = setTimeout(() => {
+      setReunionPhase("stats");
+    }, 14000);
+    timers.push(statsTimer);
+
+    return () => timers.forEach(t => clearTimeout(t));
+  }, [gameComplete, reunionPhase]);
+
+  // Handle "Was it worth it?" button
+  const handleWasItWorthIt = useCallback(() => {
+    const response = WORTH_IT_RESPONSES[Math.floor(Math.random() * WORTH_IT_RESPONSES.length)];
+    setWorthItResponse(response);
+    setReunionPhase("response");
   }, []);
 
   // Trigger milestone
@@ -986,53 +1064,256 @@ export default function TheGame() {
         )}
       </AnimatePresence>
 
-      {/* ============ GAME COMPLETE MODAL ============ */}
+      {/* ============ REUNION SCENE ============ */}
       <AnimatePresence>
         {gameComplete && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95"
           >
-            <motion.div
-              initial={{ scale: 0.8 }}
-              animate={{ scale: 1 }}
-              className="text-center max-w-md mx-4"
-            >
-              <div className="text-6xl mb-6">🐧</div>
-              <h1 className="text-3xl font-mono text-gray-300 mb-4 tracking-wider">
-                JOURNEY COMPLETE
-              </h1>
-              <p className="text-gray-500 font-mono text-sm mb-2">
-                70 meters of existential wandering.
-              </p>
-              <p className="text-gray-600 font-mono text-xs mb-8 italic">
-                You made it. The penguin is... still the same, honestly.
-              </p>
-
-              <div className="grid grid-cols-2 gap-4 mb-8 text-center">
-                <div className="bg-gray-800/50 rounded-lg p-4">
-                  <div className="text-2xl font-mono text-gray-400">{obstaclesPassed}</div>
-                  <div className="text-[10px] text-gray-600 tracking-wider">OBSTACLES IGNORED</div>
-                </div>
-                <div className="bg-gray-800/50 rounded-lg p-4">
-                  <div className="text-2xl font-mono text-gray-400">{breaksTaken + keptGoingCount}</div>
-                  <div className="text-[10px] text-gray-600 tracking-wider">BREAKDOWNS SURVIVED</div>
-                </div>
-              </div>
-
-              <p className="text-gray-700 font-mono text-[10px] mb-4">
-                "In the end, the penguin walked. Not because it mattered, but because that's what penguins do."
-              </p>
-
-              <button
-                onClick={() => window.location.reload()}
-                className="px-8 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-400 text-sm tracking-wider transition-colors"
+            {/* PHASE 1: DIALOGUE */}
+            {reunionPhase === "dialogue" && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-center max-w-lg mx-4 px-4"
               >
-                WALK AGAIN (WHY NOT)
-              </button>
-            </motion.div>
+                {/* Scene header */}
+                <div className="mb-8">
+                  <span className="text-[10px] font-mono text-gray-600 tracking-widest">
+                    THE REUNION
+                  </span>
+                </div>
+
+                {/* Characters */}
+                <div className="flex justify-center items-end gap-8 mb-8">
+                  {/* Rescuer */}
+                  <motion.div
+                    initial={{ x: -50, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    transition={{ delay: 0.5 }}
+                    className="text-center"
+                  >
+                    <div className="text-4xl mb-2">🧑‍🔬</div>
+                    <div className="text-[10px] text-gray-600 font-mono">RESCUER</div>
+                  </motion.div>
+
+                  {/* Fish (appears later) */}
+                  <AnimatePresence>
+                    {showFish && (
+                      <motion.div
+                        initial={{ scale: 0, y: 20 }}
+                        animate={{ scale: 1, y: 0 }}
+                        className="text-3xl"
+                      >
+                        🐟
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Penguin */}
+                  <motion.div
+                    initial={{ x: 50, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    transition={{ delay: 0.3 }}
+                    className="text-center"
+                  >
+                    <div className="text-4xl mb-2">
+                      {penguinSmiling ? "🐧" : "🐧"}
+                    </div>
+                    <div className="text-[10px] text-gray-600 font-mono">
+                      {penguinSmiling ? "PENGUIN (SMILING?)" : "PENGUIN"}
+                    </div>
+                    {penguinSmiling && (
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="text-[8px] text-gray-500 mt-1"
+                      >
+                        *barely perceptible*
+                      </motion.div>
+                    )}
+                  </motion.div>
+                </div>
+
+                {/* Dialogue box */}
+                <div className="bg-gray-900/80 border border-gray-700 rounded-xl p-6 min-h-[120px] flex flex-col justify-center">
+                  <AnimatePresence mode="wait">
+                    {REUNION_DIALOGUE[dialogueIndex] && (
+                      <motion.div
+                        key={dialogueIndex}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="text-center"
+                      >
+                        {REUNION_DIALOGUE[dialogueIndex].speaker !== "narrator" ? (
+                          <>
+                            <div className="text-[10px] text-gray-500 font-mono tracking-widest mb-2">
+                              {REUNION_DIALOGUE[dialogueIndex].speaker.toUpperCase()}
+                            </div>
+                            <p className="text-gray-300 font-mono text-lg">
+                              "{REUNION_DIALOGUE[dialogueIndex].text}"
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-gray-500 font-mono text-sm italic">
+                            {REUNION_DIALOGUE[dialogueIndex].text}
+                          </p>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Skip button */}
+                <button
+                  onClick={() => setReunionPhase("stats")}
+                  className="mt-6 text-gray-600 text-[10px] font-mono tracking-widest hover:text-gray-400 transition-colors"
+                >
+                  SKIP AWKWARDNESS →
+                </button>
+              </motion.div>
+            )}
+
+            {/* PHASE 2: STATS */}
+            {reunionPhase === "stats" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-center max-w-md mx-4"
+              >
+                <div className="text-5xl mb-4">🐧</div>
+                <h1 className="text-2xl font-mono text-gray-300 mb-2 tracking-wider">
+                  YOU WADDLED 70M
+                </h1>
+                <p className="text-gray-600 font-mono text-sm mb-6 italic">
+                  Congrats, I guess?
+                </p>
+
+                {/* Stats grid */}
+                <div className="grid grid-cols-2 gap-3 mb-6">
+                  <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700/50">
+                    <div className="text-xl font-mono text-gray-400">
+                      {Math.floor(elapsedTime / 60)}:{(elapsedTime % 60).toString().padStart(2, '0')}
+                    </div>
+                    <div className="text-[9px] text-gray-600 tracking-wider">TIME SPENT (WASTED?)</div>
+                  </div>
+                  <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700/50">
+                    <div className="text-xl font-mono text-gray-400">{obstaclesPassed}</div>
+                    <div className="text-[9px] text-gray-600 tracking-wider">OBSTACLES IGNORED</div>
+                  </div>
+                  <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700/50">
+                    <div className="text-xl font-mono text-gray-400">{breaksTaken + keptGoingCount}</div>
+                    <div className="text-[9px] text-gray-600 tracking-wider">EXISTENTIAL CRISES</div>
+                  </div>
+                  <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700/50">
+                    <div className="text-xl font-mono text-gray-400">{milestonesReached.length}</div>
+                    <div className="text-[9px] text-gray-600 tracking-wider">MILESTONES (ARBITRARY)</div>
+                  </div>
+                </div>
+
+                {/* Fish received badge */}
+                <div className="inline-flex items-center gap-2 bg-gray-800/30 border border-gray-700/30 rounded-full px-4 py-2 mb-6">
+                  <span className="text-lg">🐟</span>
+                  <span className="text-[10px] font-mono text-gray-500">FISH RECEIVED: 1</span>
+                  <span className="text-[10px] font-mono text-gray-600">(worth it? debatable)</span>
+                </div>
+
+                {/* Buttons */}
+                <div className="space-y-3">
+                  <button
+                    onClick={handleWasItWorthIt}
+                    className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-300 text-sm tracking-wider transition-colors"
+                  >
+                    WAS IT WORTH IT?
+                    <span className="block text-[10px] text-gray-500 mt-1">
+                      (ask the universe)
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => window.location.reload()}
+                    className="w-full py-3 px-6 bg-gray-800/50 hover:bg-gray-700/50 border border-dashed border-gray-600 rounded-lg font-mono text-gray-400 text-sm tracking-wider transition-colors"
+                  >
+                    DO IT AGAIN?
+                    <span className="block text-[10px] text-gray-500 mt-1">
+                      (for some reason)
+                    </span>
+                  </button>
+                </div>
+
+                {/* Subtle meaningful message */}
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 2 }}
+                  className="mt-6 text-gray-700 font-mono text-[10px] italic"
+                >
+                  "The penguin smiled. Maybe that's enough."
+                </motion.p>
+              </motion.div>
+            )}
+
+            {/* PHASE 3: PHILOSOPHICAL RESPONSE */}
+            {reunionPhase === "response" && worthItResponse && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="text-center max-w-md mx-4"
+              >
+                <div className="bg-gray-900/90 border border-gray-700 rounded-xl p-8">
+                  <div className="text-[10px] font-mono text-gray-600 tracking-widest mb-4">
+                    THE UNIVERSE RESPONDS:
+                  </div>
+
+                  <p className="text-gray-300 font-mono text-lg mb-4 leading-relaxed">
+                    "{worthItResponse.answer}"
+                  </p>
+
+                  <div className="inline-block px-3 py-1 bg-gray-800/50 rounded-full mb-6">
+                    <span className="text-[9px] font-mono text-gray-500 tracking-wider">
+                      MOOD: {worthItResponse.mood.toUpperCase()}
+                    </span>
+                  </div>
+
+                  {/* Final reflection */}
+                  <div className="border-t border-gray-800 pt-6 mt-4">
+                    <div className="flex justify-center gap-4 mb-4">
+                      <span className="text-2xl">🐧</span>
+                      <span className="text-2xl">🐟</span>
+                      <span className="text-xl">😊</span>
+                    </div>
+                    <p className="text-gray-600 font-mono text-xs italic mb-6">
+                      Despite everything, there was fish.<br />
+                      Despite everything, there was a smile.<br />
+                      Despite everything, you kept going.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <button
+                      onClick={handleWasItWorthIt}
+                      className="w-full py-2 px-4 text-gray-500 text-xs font-mono tracking-widest hover:text-gray-400 transition-colors"
+                    >
+                      ASK AGAIN (DIFFERENT ANSWER)
+                    </button>
+
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-300 text-sm tracking-wider transition-colors"
+                    >
+                      WALK AGAIN
+                      <span className="block text-[10px] text-gray-500 mt-1">
+                        (maybe it'll mean something next time)
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
