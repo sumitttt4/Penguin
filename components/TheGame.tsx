@@ -23,6 +23,7 @@ const GOAL_DISTANCE = 70;
 export default function TheGame({ difficulty, onGameOver, onVictory }: TheGameProps) {
   const config = DIFFICULTY_CONFIG[difficulty];
 
+  // Game state
   const [penguinX, setPenguinX] = useState(0);
   const [penguinTilt, setPenguinTilt] = useState(0);
   const [distance, setDistance] = useState(0);
@@ -32,6 +33,7 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
 
   const [gameEndState, setGameEndState] = useState<{ type: "victory" | "defeat" | null; distance: number; time: number }>({ type: null, distance: 0, time: 0 });
 
+  // Refs
   const penguinXRef = useRef(0);
   const distanceRef = useRef(0);
   const lastTimeRef = useRef(0);
@@ -39,17 +41,7 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
   const gameStartTimeRef = useRef(Date.now());
   const tiltTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const progress = distance / GOAL_DISTANCE;
-  const penguinScale = Math.max(0.05, 1.0 - progress * 0.95);
-
-  useEffect(() => {
-    if (gameEndState.type === "victory") {
-      onVictory(gameEndState.distance, gameEndState.time);
-    } else if (gameEndState.type === "defeat") {
-      onGameOver(gameEndState.distance, gameEndState.time);
-    }
-  }, [gameEndState, onVictory, onGameOver]);
-
+  // Initial wind update
   const updateWind = useCallback(() => {
     const baseWind = (Math.random() - 0.5) * 2;
     const newWind = baseWind * config.windMultiplier;
@@ -63,6 +55,25 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
       setWindStatus("GUST →");
     }
   }, [config.windMultiplier]);
+
+  // THE KEY MECHANIC: Scale down penguin from 1.0 to 0.05 as he walks into the distance
+  const progress = distance / GOAL_DISTANCE; // 0 to 1
+  const penguinScale = Math.max(0.05, 1.0 - progress * 0.95); // 1.0 → 0.05
+
+  // Handle game end via useEffect
+  useEffect(() => {
+    if (gameEndState.type === "victory") {
+      onVictory(gameEndState.distance, gameEndState.time);
+    } else if (gameEndState.type === "defeat") {
+      onGameOver(gameEndState.distance, gameEndState.time);
+    }
+  }, [gameEndState, onVictory, onGameOver]);
+
+  // Initialize wind and time
+  useEffect(() => {
+    updateWind();
+    gameStartTimeRef.current = Date.now();
+  }, [updateWind]);
 
   const handleMove = useCallback((direction: "left" | "right") => {
     if (!isGameActive) return;
@@ -86,6 +97,7 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
     }, 150);
   }, [isGameActive]);
 
+  // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
@@ -99,6 +111,7 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleMove]);
 
+  // Main game loop
   useAnimationFrame((time) => {
     if (!isGameActive) return;
 
@@ -107,11 +120,13 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
 
     if (deltaTime > 0.1) return;
 
+    // Increase distance
     const distanceIncrement = deltaTime * 0.4;
     const newDistance = distanceRef.current + distanceIncrement;
     distanceRef.current = newDistance;
     setDistance(newDistance);
 
+    // Check victory
     if (newDistance >= GOAL_DISTANCE) {
       setIsGameActive(false);
       const finalTime = (Date.now() - gameStartTimeRef.current) / 1000;
@@ -119,11 +134,13 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
       return;
     }
 
+    // Apply wind drift
     const windEffect = windForce * deltaTime * 15;
     const newX = penguinXRef.current + windEffect;
     penguinXRef.current = newX;
     setPenguinX(newX);
 
+    // Check fail state
     if (Math.abs(newX) > config.failThreshold) {
       setIsGameActive(false);
       const finalTime = (Date.now() - gameStartTimeRef.current) / 1000;
@@ -131,17 +148,13 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
       return;
     }
 
+    // Change wind periodically
     windChangeTimerRef.current += deltaTime;
     if (windChangeTimerRef.current > config.windInterval) {
       updateWind();
       windChangeTimerRef.current = 0;
     }
   });
-
-  useEffect(() => {
-    updateWind();
-    gameStartTimeRef.current = Date.now();
-  }, [updateWind]);
 
   const progressPercent = (distance / GOAL_DISTANCE) * 100;
 
@@ -169,7 +182,7 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
 
       {Math.abs(windForce) > 0.3 && (
         <motion.div
-          className="absolute inset-0 z-[15] pointer-events-none"
+          className="absolute inset-0 z-15 pointer-events-none"
           style={{
             background: windForce < 0
               ? "linear-gradient(to left, transparent 50%, rgba(180,200,230,0.4) 100%)"
@@ -240,5 +253,3 @@ export default function TheGame({ difficulty, onGameOver, onVictory }: TheGamePr
     </div>
   );
 }
-   
- 
