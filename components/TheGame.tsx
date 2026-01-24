@@ -159,6 +159,45 @@ const WORTH_IT_RESPONSES = [
   { answer: "Maybe the real 70m was the dread we processed along the way.", mood: "meta" },
 ];
 
+// Shareable quotes for screenshots
+const SHAREABLE_QUOTES = [
+  "I walked 70m and all I got was this existential crisis",
+  "penguin vibes: depressed but still waddling",
+  "mood: nihilist penguin walking toward nothing",
+  "70m of questioning everything. highly recommend.",
+  "this penguin gets me on a spiritual level",
+  "touched grass. still sad. 10/10",
+  "the penguin smiled once. we all cried.",
+  "existence is pain but at least there's fish",
+];
+
+// Mood options for sharing
+const MOOD_OPTIONS = [
+  { emoji: "😐", label: "meh", vibe: "existing" },
+  { emoji: "😔", label: "pensive", vibe: "contemplating the void" },
+  { emoji: "🫠", label: "melting", vibe: "slowly dissolving" },
+  { emoji: "💀", label: "deceased", vibe: "spiritually departed" },
+  { emoji: "🤡", label: "clown", vibe: "laughing through pain" },
+  { emoji: "😌", label: "at peace", vibe: "accepted the absurd" },
+];
+
+// Repeat player messages
+const REPEAT_PLAYER_MESSAGES = [
+  "oh. you're back.",
+  "...again? really?",
+  "the penguin remembers you.",
+  "masochist detected.",
+  "at this point we're trauma bonded.",
+];
+
+// Easter egg acknowledgments for 3+ plays
+const LOYAL_PLAYER_QUOTES = [
+  "You've walked this path before. The penguin nods in recognition.",
+  "Three times? The void is impressed. Concerned, but impressed.",
+  "At this point, you ARE the penguin.",
+  "The penguin has stopped questioning. You haven't. Respect.",
+];
+
 // Reactions
 const OBSTACLE_REACTIONS = [
   "*unbothered*",
@@ -254,13 +293,21 @@ export default function TheGame() {
   const [gameComplete, setGameComplete] = useState(false);
 
   // Reunion scene
-  const [reunionPhase, setReunionPhase] = useState<"dialogue" | "stats" | "response">("dialogue");
+  const [reunionPhase, setReunionPhase] = useState<"dialogue" | "stats" | "response" | "share">("dialogue");
   const [dialogueIndex, setDialogueIndex] = useState(0);
   const [showFish, setShowFish] = useState(false);
   const [penguinSmiling, setPenguinSmiling] = useState(false);
   const [worthItResponse, setWorthItResponse] = useState<typeof WORTH_IT_RESPONSES[number] | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const gameStartTimeRef = useRef(Date.now());
+
+  // Share and social features
+  const [selectedMood, setSelectedMood] = useState(MOOD_OPTIONS[0]);
+  const [shareQuote, setShareQuote] = useState(SHAREABLE_QUOTES[0]);
+  const [playCount, setPlayCount] = useState(0);
+  const [showRepeatMessage, setShowRepeatMessage] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [bestThought, setBestThought] = useState("");
 
   // Refs
   const distanceRef = useRef(0);
@@ -296,10 +343,11 @@ export default function TheGame() {
     const thought = EXISTENTIAL_THOUGHTS[Math.floor(Math.random() * EXISTENTIAL_THOUGHTS.length)];
     const id = thoughtIdRef.current++;
     setCurrentThought({ id, text: thought });
+    trackThought(thought);
     setTimeout(() => {
       setCurrentThought(prev => prev?.id === id ? null : prev);
     }, 3000);
-  }, []);
+  }, [trackThought]);
 
   // Show philosophy quote (when hitting obstacles)
   const showPhilosophy = useCallback(() => {
@@ -365,6 +413,9 @@ export default function TheGame() {
       setTapFeedbacks(prev => prev.filter(t => t.id !== id));
     }, 600);
 
+    // Haptic feedback when penguin sighs
+    triggerHaptic("light");
+
     setIsSighing(true);
     const sigh = SIGH_TEXTS[Math.floor(Math.random() * SIGH_TEXTS.length)];
     setSighText(sigh);
@@ -377,7 +428,7 @@ export default function TheGame() {
     if (Math.random() > 0.6) {
       showThought();
     }
-  }, [showThought, isBreakdown]);
+  }, [showThought, isBreakdown, triggerHaptic]);
 
   // Handle breakdown choices
   const handleKeepGoing = useCallback(() => {
@@ -405,6 +456,42 @@ export default function TheGame() {
     document.addEventListener('touchmove', preventScroll, { passive: false });
     return () => document.removeEventListener('touchmove', preventScroll);
   }, []);
+
+  // Load and update play count from localStorage
+  useEffect(() => {
+    const stored = localStorage.getItem("penguin-play-count");
+    const count = stored ? parseInt(stored, 10) : 0;
+    setPlayCount(count);
+
+    // Show repeat player message if played before
+    if (count > 0) {
+      setShowRepeatMessage(true);
+      setTimeout(() => setShowRepeatMessage(false), 4000);
+    }
+
+    // Increment for next time
+    localStorage.setItem("penguin-play-count", String(count + 1));
+  }, []);
+
+  // Haptic feedback function
+  const triggerHaptic = useCallback((style: "light" | "medium" | "heavy" = "light") => {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      const patterns = {
+        light: [10],
+        medium: [20],
+        heavy: [30, 10, 30],
+      };
+      navigator.vibrate(patterns[style]);
+    }
+  }, []);
+
+  // Track best existential thought for sharing
+  const trackThought = useCallback((thought: string) => {
+    // Prefer longer, more dramatic thoughts
+    if (thought.length > bestThought.length || thought.includes("?")) {
+      setBestThought(thought);
+    }
+  }, [bestThought]);
 
   // Reunion dialogue progression
   useEffect(() => {
@@ -447,6 +534,52 @@ export default function TheGame() {
     setWorthItResponse(response);
     setReunionPhase("response");
   }, []);
+
+  // Open share modal
+  const handleOpenShare = useCallback(() => {
+    setShareQuote(SHAREABLE_QUOTES[Math.floor(Math.random() * SHAREABLE_QUOTES.length)]);
+    setReunionPhase("share");
+  }, []);
+
+  // Copy share text to clipboard
+  const handleCopyShare = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      triggerHaptic("medium");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback for older browsers
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  }, [triggerHaptic]);
+
+  // Native share if available
+  const handleNativeShare = useCallback(async () => {
+    const shareText = `I helped a depressed penguin walk 70m for no reason. Worth it? ${selectedMood.emoji}\n\nMood: ${selectedMood.vibe}\nTime wasted: ${Math.floor(elapsedTime / 60)}:${(elapsedTime % 60).toString().padStart(2, '0')}\n\n"${bestThought || shareQuote}"`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "But Why - Penguin Walking Simulator",
+          text: shareText,
+          url: window.location.href,
+        });
+        triggerHaptic("medium");
+      } catch {
+        handleCopyShare(shareText);
+      }
+    } else {
+      handleCopyShare(shareText);
+    }
+  }, [selectedMood, elapsedTime, bestThought, shareQuote, triggerHaptic, handleCopyShare]);
 
   // Trigger milestone
   const triggerMilestone = useCallback((milestone: typeof MILESTONES[number]) => {
@@ -981,6 +1114,29 @@ export default function TheGame() {
         <div className="opacity-30 text-[10px]">(collect ☕🐟🧊 to reduce dread)</div>
       </div>
 
+      {/* Repeat player message */}
+      <AnimatePresence>
+        {showRepeatMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="fixed top-1/3 left-1/2 -translate-x-1/2 z-50 pointer-events-none"
+          >
+            <div className="bg-gray-900/90 border border-gray-700 rounded-lg px-6 py-4 text-center">
+              <p className="text-gray-400 font-mono text-sm italic">
+                {REPEAT_PLAYER_MESSAGES[Math.min(playCount - 1, REPEAT_PLAYER_MESSAGES.length - 1)]}
+              </p>
+              {playCount >= 3 && (
+                <p className="text-gray-600 font-mono text-[10px] mt-2">
+                  walk #{playCount + 1}
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Ambient nihilist thought corner */}
       <div className="fixed bottom-20 right-4 z-30 max-w-[140px] text-right">
         <motion.p
@@ -1225,6 +1381,16 @@ export default function TheGame() {
                 {/* Buttons */}
                 <div className="space-y-3">
                   <button
+                    onClick={handleOpenShare}
+                    className="w-full py-3 px-6 bg-gray-700 hover:bg-gray-600 border border-gray-500 rounded-lg font-mono text-gray-200 text-sm tracking-wider transition-colors"
+                  >
+                    📤 SHARE THIS SUFFERING
+                    <span className="block text-[10px] text-gray-400 mt-1">
+                      (spread the existential joy)
+                    </span>
+                  </button>
+
+                  <button
                     onClick={handleWasItWorthIt}
                     className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-300 text-sm tracking-wider transition-colors"
                   >
@@ -1245,15 +1411,32 @@ export default function TheGame() {
                   </button>
                 </div>
 
-                {/* Subtle meaningful message */}
+                {/* Subtle meaningful message or repeat player easter egg */}
                 <motion.p
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 2 }}
                   className="mt-6 text-gray-700 font-mono text-[10px] italic"
                 >
-                  "The penguin smiled. Maybe that's enough."
+                  {playCount >= 3
+                    ? LOYAL_PLAYER_QUOTES[Math.min(playCount - 3, LOYAL_PLAYER_QUOTES.length - 1)]
+                    : "The penguin smiled. Maybe that's enough."
+                  }
                 </motion.p>
+
+                {/* Play count badge for repeat players */}
+                {playCount >= 2 && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 3 }}
+                    className="mt-4 inline-block px-3 py-1 bg-gray-800/30 rounded-full"
+                  >
+                    <span className="text-[9px] font-mono text-gray-600">
+                      WALKS COMPLETED: {playCount} {playCount >= 5 ? "🏆" : playCount >= 3 ? "⭐" : ""}
+                    </span>
+                  </motion.div>
+                )}
               </motion.div>
             )}
 
@@ -1295,6 +1478,13 @@ export default function TheGame() {
 
                   <div className="space-y-3">
                     <button
+                      onClick={handleOpenShare}
+                      className="w-full py-2 px-4 text-gray-400 text-xs font-mono tracking-widest hover:text-gray-300 transition-colors"
+                    >
+                      📤 SHARE THE MOOD
+                    </button>
+
+                    <button
                       onClick={handleWasItWorthIt}
                       className="w-full py-2 px-4 text-gray-500 text-xs font-mono tracking-widest hover:text-gray-400 transition-colors"
                     >
@@ -1311,6 +1501,120 @@ export default function TheGame() {
                       </span>
                     </button>
                   </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* PHASE 4: SHARE */}
+            {reunionPhase === "share" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-center max-w-md mx-4"
+              >
+                <div className="bg-gray-900/95 border border-gray-700 rounded-xl p-6">
+                  <div className="text-[10px] font-mono text-gray-600 tracking-widest mb-4">
+                    SPREAD THE EXISTENTIAL JOY
+                  </div>
+
+                  {/* Shareable card preview */}
+                  <div className="bg-gray-800/80 border border-gray-600 rounded-lg p-4 mb-6">
+                    <div className="text-3xl mb-2">🐧</div>
+                    <p className="text-gray-300 font-mono text-sm mb-2">
+                      "{bestThought || shareQuote}"
+                    </p>
+                    <div className="flex justify-center gap-2 text-lg mb-2">
+                      <span>{selectedMood.emoji}</span>
+                    </div>
+                    <p className="text-[10px] text-gray-500 font-mono">
+                      butwhy.penguin · {Math.floor(elapsedTime / 60)}:{(elapsedTime % 60).toString().padStart(2, '0')} wasted
+                    </p>
+                  </div>
+
+                  {/* Mood selector */}
+                  <div className="mb-6">
+                    <div className="text-[10px] font-mono text-gray-600 tracking-widest mb-3">
+                      SELECT YOUR MOOD:
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {MOOD_OPTIONS.map((mood) => (
+                        <button
+                          key={mood.label}
+                          onClick={() => {
+                            setSelectedMood(mood);
+                            triggerHaptic("light");
+                          }}
+                          className={`px-3 py-2 rounded-lg font-mono text-xs transition-colors ${
+                            selectedMood.label === mood.label
+                              ? 'bg-gray-700 border border-gray-500 text-gray-200'
+                              : 'bg-gray-800/50 border border-gray-700/50 text-gray-500 hover:text-gray-400'
+                          }`}
+                        >
+                          <span className="text-lg">{mood.emoji}</span>
+                          <span className="block text-[8px] mt-1">{mood.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[9px] text-gray-600 mt-2 italic">
+                      vibe: {selectedMood.vibe}
+                    </p>
+                  </div>
+
+                  {/* Share options */}
+                  <div className="space-y-3">
+                    <button
+                      onClick={handleNativeShare}
+                      className="w-full py-3 px-6 bg-gray-700 hover:bg-gray-600 border border-gray-500 rounded-lg font-mono text-gray-200 text-sm tracking-wider transition-colors"
+                    >
+                      {copied ? "✓ COPIED!" : "📤 SHARE / COPY"}
+                    </button>
+
+                    <button
+                      onClick={() => handleCopyShare(
+                        `I helped a depressed penguin walk 70m for no reason. ${selectedMood.emoji}\n\nMood: ${selectedMood.vibe}\n\n"${bestThought || shareQuote}"`
+                      )}
+                      className="w-full py-2 px-4 text-gray-500 text-xs font-mono tracking-widest hover:text-gray-400 transition-colors"
+                    >
+                      📋 COPY TEXT ONLY
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        const newQuote = SHAREABLE_QUOTES[Math.floor(Math.random() * SHAREABLE_QUOTES.length)];
+                        setShareQuote(newQuote);
+                      }}
+                      className="w-full py-2 px-4 text-gray-600 text-[10px] font-mono tracking-widest hover:text-gray-500 transition-colors"
+                    >
+                      🔄 DIFFERENT QUOTE
+                    </button>
+                  </div>
+
+                  {/* Alt share texts */}
+                  <div className="mt-6 border-t border-gray-800 pt-4">
+                    <p className="text-[9px] text-gray-600 font-mono mb-2">ALT CAPTIONS:</p>
+                    <div className="space-y-2">
+                      <button
+                        onClick={() => handleCopyShare(`Spent ${Math.floor(elapsedTime / 60)}:${(elapsedTime % 60).toString().padStart(2, '0')} watching a nihilist penguin. Worth it? ¯\\_(ツ)_/¯`)}
+                        className="text-[10px] text-gray-500 hover:text-gray-400 font-mono italic"
+                      >
+                        "Spent {Math.floor(elapsedTime / 60)}:{(elapsedTime % 60).toString().padStart(2, '0')} watching a nihilist penguin. Worth it? ¯\_(ツ)_/¯"
+                      </button>
+                      <button
+                        onClick={() => handleCopyShare("I walked 70m with a depressed penguin and all I got was this existential crisis")}
+                        className="block text-[10px] text-gray-500 hover:text-gray-400 font-mono italic"
+                      >
+                        "I walked 70m with a depressed penguin and all I got was this existential crisis"
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Back button */}
+                  <button
+                    onClick={() => setReunionPhase("stats")}
+                    className="mt-4 text-gray-600 text-[10px] font-mono tracking-widest hover:text-gray-400 transition-colors"
+                  >
+                    ← BACK TO STATS
+                  </button>
                 </div>
               </motion.div>
             )}
