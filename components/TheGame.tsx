@@ -103,6 +103,35 @@ const BREAKDOWN_QUOTES = [
   "Maybe stopping is the answer.",
 ];
 
+// Milestone definitions (distance in meters, converted to km for display)
+const MILESTONES = [
+  { distance: 10, message: "10m down. 60m of regret to go.", subtext: "*pauses to question life choices*" },
+  { distance: 25, message: "Halfway through the first half. Still don't know why.", subtext: "*stares into the void*" },
+  { distance: 35, message: "Remember when I had hopes? Me neither.", subtext: "*existential shrug*" },
+  { distance: 50, message: "70% complete. 100% questioning life choices.", subtext: "*contemplates turning back*" },
+  { distance: 69, message: "Nice. Still meaningless.", subtext: "*reluctant chuckle*" },
+  { distance: 70, message: "You made it. Was it worth it? ...Probably not.", subtext: "*hollow victory*" },
+];
+
+// Ambient nihilist thoughts for corner display
+const AMBIENT_THOUGHTS = [
+  "the wind doesn't care either",
+  "ice is just frozen regret",
+  "every step is a choice. a bad one.",
+  "the mountain judges silently",
+  "penguins can't fly. metaphor.",
+  "70m is arbitrary. like everything.",
+  "cold outside. colder inside.",
+  "the horizon: always retreating",
+  "footprints fade. so do dreams.",
+  "fish would be nice. fish won't help.",
+  "walking: the illusion of progress",
+  "destination unknown. mood: same.",
+  "the void walks with me",
+  "optimism froze 30m ago",
+  "silence speaks volumes here",
+];
+
 // Reactions
 const OBSTACLE_REACTIONS = [
   "*unbothered*",
@@ -190,6 +219,13 @@ export default function TheGame() {
   const [breaksTaken, setBreaksTaken] = useState(0);
   const [keptGoingCount, setKeptGoingCount] = useState(0);
 
+  // Milestone system
+  const [milestonesReached, setMilestonesReached] = useState<number[]>([]);
+  const [currentMilestone, setCurrentMilestone] = useState<typeof MILESTONES[number] | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [ambientThought, setAmbientThought] = useState(AMBIENT_THOUGHTS[0]);
+  const [gameComplete, setGameComplete] = useState(false);
+
   // Refs
   const distanceRef = useRef(0);
   const lastTimeRef = useRef(0);
@@ -205,6 +241,8 @@ export default function TheGame() {
   const collectibleIdRef = useRef(0);
   const reactionIdRef = useRef(0);
   const philosophyIdRef = useRef(0);
+  const ambientThoughtTimerRef = useRef(0);
+  const lastMilestoneCheckRef = useRef(0);
 
   // Calculate slouch based on dread (more dread = more slouched)
   const slouchAmount = 0.95 - (dread / 100) * 0.1; // 0.95 to 0.85
@@ -332,9 +370,42 @@ export default function TheGame() {
     return () => document.removeEventListener('touchmove', preventScroll);
   }, []);
 
+  // Trigger milestone
+  const triggerMilestone = useCallback((milestone: typeof MILESTONES[number]) => {
+    setCurrentMilestone(milestone);
+    setIsPaused(true);
+    setIsSighing(true);
+    setSighText("*stops walking*");
+
+    // Auto-dismiss after showing
+    setTimeout(() => {
+      setSighText("*heavy sigh*");
+    }, 1000);
+
+    setTimeout(() => {
+      setSighText("*continues anyway*");
+    }, 2500);
+
+    setTimeout(() => {
+      setIsSighing(false);
+      setSighText(null);
+    }, 3500);
+  }, []);
+
+  // Continue after milestone
+  const handleContinueMilestone = useCallback(() => {
+    setCurrentMilestone(null);
+    setIsPaused(false);
+
+    // Check if game complete
+    if (currentMilestone?.distance === 70) {
+      setGameComplete(true);
+    }
+  }, [currentMilestone]);
+
   // Main game loop
   useAnimationFrame((time) => {
-    if (isBreakdown) return;
+    if (isBreakdown || isPaused || gameComplete) return;
 
     const deltaTime = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 0;
     lastTimeRef.current = time;
@@ -345,6 +416,23 @@ export default function TheGame() {
     const newDistance = distanceRef.current + distanceIncrement;
     distanceRef.current = newDistance;
     setDistance(newDistance);
+
+    // Check milestones
+    for (const milestone of MILESTONES) {
+      if (newDistance >= milestone.distance && !milestonesReached.includes(milestone.distance)) {
+        setMilestonesReached(prev => [...prev, milestone.distance]);
+        triggerMilestone(milestone);
+        return; // Pause for milestone
+      }
+    }
+
+    // Rotate ambient thoughts
+    ambientThoughtTimerRef.current += deltaTime;
+    if (ambientThoughtTimerRef.current > 12) {
+      const newThought = AMBIENT_THOUGHTS[Math.floor(Math.random() * AMBIENT_THOUGHTS.length)];
+      setAmbientThought(newThought);
+      ambientThoughtTimerRef.current = 0;
+    }
 
     // DREAD INCREASES as penguin walks (life is exhausting)
     const dreadIncrement = deltaTime * 2; // Fills up over ~50 seconds
@@ -762,6 +850,37 @@ export default function TheGame() {
         <div className="mt-1 text-[10px] tracking-widest opacity-40">
           OBSTACLES IGNORED: {obstaclesPassed}
         </div>
+
+        {/* Next milestone indicator */}
+        <div className="mt-3 text-[9px] tracking-widest opacity-30">
+          {(() => {
+            const nextMilestone = MILESTONES.find(m => m.distance > distance);
+            if (nextMilestone) {
+              return `NEXT CHECKPOINT: ${nextMilestone.distance}m (${(nextMilestone.distance - distance).toFixed(1)}m away)`;
+            }
+            return "NO MORE CHECKPOINTS. JUST VOID.";
+          })()}
+        </div>
+      </div>
+
+      {/* Milestones reached display */}
+      <div className="fixed top-44 left-6 z-40 font-mono">
+        <div className="text-[8px] text-gray-600 tracking-widest mb-1 opacity-50">MILESTONES</div>
+        <div className="flex gap-1">
+          {MILESTONES.slice(0, -1).map((m) => (
+            <div
+              key={m.distance}
+              className={`w-6 h-6 rounded flex items-center justify-center text-[8px] border ${
+                milestonesReached.includes(m.distance)
+                  ? 'bg-gray-700/50 border-gray-600 text-gray-400'
+                  : 'bg-gray-800/30 border-gray-700/30 text-gray-600'
+              }`}
+              title={m.message}
+            >
+              {m.distance}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Stats */}
@@ -784,12 +903,139 @@ export default function TheGame() {
         <div className="opacity-30 text-[10px]">(collect ☕🐟🧊 to reduce dread)</div>
       </div>
 
+      {/* Ambient nihilist thought corner */}
+      <div className="fixed bottom-20 right-4 z-30 max-w-[140px] text-right">
+        <motion.p
+          key={ambientThought}
+          initial={{ opacity: 0, x: 10 }}
+          animate={{ opacity: 0.4, x: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1 }}
+          className="text-gray-500 text-[9px] font-mono italic leading-relaxed"
+        >
+          {ambientThought}
+        </motion.p>
+      </div>
+
       {/* Quote */}
       <div className="fixed bottom-4 left-4 right-4 z-30 text-center">
         <p className="text-gray-600/40 text-[10px] font-mono tracking-widest">
           "BURNOUT IS NOT A BADGE OF HONOR. BUT HERE WE ARE."
         </p>
       </div>
+
+      {/* ============ MILESTONE MODAL ============ */}
+      <AnimatePresence>
+        {currentMilestone && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 30 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: -20 }}
+              className="bg-gray-900/95 border border-gray-700 rounded-xl p-8 max-w-md mx-4 text-center"
+            >
+              {/* Milestone badge */}
+              <div className="inline-block px-4 py-1 bg-gray-800 rounded-full mb-4">
+                <span className="text-[10px] font-mono text-gray-400 tracking-widest">
+                  MILESTONE REACHED
+                </span>
+              </div>
+
+              {/* Distance */}
+              <div className="text-4xl font-mono text-gray-300 mb-2 tracking-wider">
+                {currentMilestone.distance}m
+              </div>
+
+              {/* Main message */}
+              <p className="text-gray-400 font-mono text-sm mb-2 leading-relaxed">
+                "{currentMilestone.message}"
+              </p>
+
+              {/* Subtext */}
+              <p className="text-gray-600 font-mono text-xs italic mb-6">
+                {currentMilestone.subtext}
+              </p>
+
+              {/* Weather report (always gray) */}
+              <div className="bg-gray-800/50 rounded-lg px-4 py-2 mb-6 inline-block">
+                <span className="text-[10px] font-mono text-gray-500 tracking-wider">
+                  WEATHER: <span className="text-gray-400">gray</span> · OUTLOOK: <span className="text-gray-400">also gray</span>
+                </span>
+              </div>
+
+              {/* Continue button */}
+              <button
+                onClick={handleContinueMilestone}
+                className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-300 text-sm tracking-wider transition-colors"
+              >
+                {currentMilestone.distance === 70 ? "ACCEPT THE VOID" : "CONTINUE WALKING"}
+                <span className="block text-[10px] text-gray-500 mt-1">
+                  {currentMilestone.distance === 70
+                    ? "(what else is there?)"
+                    : `(${70 - currentMilestone.distance}m of questionable decisions remain)`
+                  }
+                </span>
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ============ GAME COMPLETE MODAL ============ */}
+      <AnimatePresence>
+        {gameComplete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90"
+          >
+            <motion.div
+              initial={{ scale: 0.8 }}
+              animate={{ scale: 1 }}
+              className="text-center max-w-md mx-4"
+            >
+              <div className="text-6xl mb-6">🐧</div>
+              <h1 className="text-3xl font-mono text-gray-300 mb-4 tracking-wider">
+                JOURNEY COMPLETE
+              </h1>
+              <p className="text-gray-500 font-mono text-sm mb-2">
+                70 meters of existential wandering.
+              </p>
+              <p className="text-gray-600 font-mono text-xs mb-8 italic">
+                You made it. The penguin is... still the same, honestly.
+              </p>
+
+              <div className="grid grid-cols-2 gap-4 mb-8 text-center">
+                <div className="bg-gray-800/50 rounded-lg p-4">
+                  <div className="text-2xl font-mono text-gray-400">{obstaclesPassed}</div>
+                  <div className="text-[10px] text-gray-600 tracking-wider">OBSTACLES IGNORED</div>
+                </div>
+                <div className="bg-gray-800/50 rounded-lg p-4">
+                  <div className="text-2xl font-mono text-gray-400">{breaksTaken + keptGoingCount}</div>
+                  <div className="text-[10px] text-gray-600 tracking-wider">BREAKDOWNS SURVIVED</div>
+                </div>
+              </div>
+
+              <p className="text-gray-700 font-mono text-[10px] mb-4">
+                "In the end, the penguin walked. Not because it mattered, but because that's what penguins do."
+              </p>
+
+              <button
+                onClick={() => window.location.reload()}
+                className="px-8 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-mono text-gray-400 text-sm tracking-wider transition-colors"
+              >
+                WALK AGAIN (WHY NOT)
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ============ BREAKDOWN MODAL ============ */}
       <AnimatePresence>
