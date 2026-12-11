@@ -15,7 +15,7 @@ import androidx.core.content.ContextCompat
 import com.penguin.launcher.R
 
 /**
- * Brings up the Penguin lock screen when the display turns off, so it's waiting when you wake
+ * Brings up the custom lock screen when the display turns off, so it's waiting when you wake
  * the phone. Two routes, because Android limits apps starting screens from the background:
  *  1. a direct start (works when "Display over other apps" is allowed), and
  *  2. a silent full-screen notification, which Android shows immediately while the screen is off.
@@ -33,7 +33,7 @@ object LockScreenLauncher {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Lock screen", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Used to show the Penguin lock screen. It disappears immediately."
+                description = "Used to show the custom lock screen. It disappears immediately."
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -44,7 +44,7 @@ object LockScreenLauncher {
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("Penguin lock screen")
+            .setContentTitle("Lock screen")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(pi, true)

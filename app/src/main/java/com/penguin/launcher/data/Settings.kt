@@ -22,6 +22,13 @@ enum class IconShape(val title: String) {
     SYSTEM("System"),
 }
 
+/** Which phone's lock screen to imitate. */
+enum class LockStyle(val title: String, val subtitle: String) {
+    IOS("iOS", "Bold centred clock, frosted notifications at the bottom, flashlight & camera"),
+    SAMSUNG("Samsung", "One UI clock & date, notification cards under the clock, phone & camera"),
+    PIXEL("Pixel", "Giant two-line clock in your theme colour, Material You cards"),
+}
+
 enum class DarkMode(val title: String) { SYSTEM("Auto"), LIGHT("Light"), DARK("Dark") }
 
 data class LauncherSettings(
@@ -40,13 +47,14 @@ data class LauncherSettings(
     val dockApps: List<String> = emptyList(),
     val initialized: Boolean = false,
     val lockScreen: Boolean = false,
+    val lockStyle: LockStyle = LockStyle.PIXEL,
     val nowPlayingOnHome: Boolean = true,
     val notificationDots: Boolean = true,
 ) {
     /** Switch style and adopt that style's signature defaults. */
     fun withStyle(newStyle: LauncherStyle): LauncherSettings = when (newStyle) {
-        LauncherStyle.PIXEL -> copy(style = newStyle, iconShape = IconShape.CIRCLE, columns = 4, showLabels = true)
-        LauncherStyle.ONE_UI -> copy(style = newStyle, iconShape = IconShape.SQUIRCLE, columns = 4, showLabels = true)
+        LauncherStyle.PIXEL -> copy(style = newStyle, iconShape = IconShape.CIRCLE, columns = 4, showLabels = true, lockStyle = LockStyle.PIXEL)
+        LauncherStyle.ONE_UI -> copy(style = newStyle, iconShape = IconShape.SQUIRCLE, columns = 4, showLabels = true, lockStyle = LockStyle.SAMSUNG)
         LauncherStyle.STOCK -> copy(style = newStyle, iconShape = IconShape.SYSTEM, columns = 5, showLabels = true)
         LauncherStyle.GLASS -> copy(style = newStyle, iconShape = IconShape.ROUNDED, columns = 4, showLabels = false)
     }
@@ -118,6 +126,7 @@ class SettingsStore private constructor(context: Context) {
             dockApps = prefs.getString("dock_apps", "").orEmpty().split(SEP).filter { it.isNotBlank() },
             initialized = prefs.getBoolean("initialized", false),
             lockScreen = prefs.getBoolean("lock_screen", d.lockScreen),
+            lockStyle = enumOr(prefs.getString("lock_style", null), d.lockStyle),
             nowPlayingOnHome = prefs.getBoolean("now_playing_home", d.nowPlayingOnHome),
             notificationDots = prefs.getBoolean("notification_dots", d.notificationDots),
         )
@@ -140,6 +149,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("dock_apps", s.dockApps.joinToString(SEP))
             .putBoolean("initialized", s.initialized)
             .putBoolean("lock_screen", s.lockScreen)
+            .putString("lock_style", s.lockStyle.name)
             .putBoolean("now_playing_home", s.nowPlayingOnHome)
             .putBoolean("notification_dots", s.notificationDots)
             .apply()

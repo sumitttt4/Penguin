@@ -86,7 +86,7 @@ object NotificationHub {
 
 /**
  * Bound by the system once the user grants "Notification access". It mirrors notifications and
- * media sessions into [NotificationHub], and shows the Penguin lock screen when the screen turns off.
+ * media sessions into [NotificationHub], and shows the custom lock screen when the screen turns off.
  */
 class NotificationService : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())

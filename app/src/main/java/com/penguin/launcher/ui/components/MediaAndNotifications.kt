@@ -68,7 +68,7 @@ val CameraIcon = icon("camera", "M9,3L7.17,5H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2
 // ---- Media --------------------------------------------------------------------------------
 
 @Composable
-private fun rememberPosition(media: MediaInfo): Long {
+fun rememberPosition(media: MediaInfo): Long {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(media.playing, media.positionUpdatedAt) {
         while (media.playing) {
@@ -117,9 +117,9 @@ fun MediaCard(media: MediaInfo, accent: Color, onOpen: (() -> Unit)?, modifier: 
                 drawStopIndicator = {},
             )
             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(fmt(position), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                Text(formatDuration(position), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
-                Text(fmt(media.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                Text(formatDuration(media.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
@@ -186,15 +186,27 @@ private fun ArtThumb(art: ImageBitmap?, sizeDp: Int, circle: Boolean = false) {
     }
 }
 
-private fun fmt(ms: Long): String {
+fun formatDuration(ms: Long): String {
     val s = ms / 1000
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+/** The app's real launcher icon (iOS and One UI show this on notifications). */
+@Composable
+fun rememberAppIcon(packageName: String, sizePx: Int): ImageBitmap? {
+    val context = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(null, packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(sizePx, sizePx).asImageBitmap() }.getOrNull()
+        }
+    }
+    return bmp
 }
 
 // ---- Notifications ----------------------------------------------------------------------------
 
 @Composable
-private fun rememberIconBitmap(icon: Icon?, sizePx: Int): ImageBitmap? {
+fun rememberIconBitmap(icon: Icon?, sizePx: Int): ImageBitmap? {
     val context = LocalContext.current
     val bmp by produceState<ImageBitmap?>(null, icon) {
         value = icon?.let {

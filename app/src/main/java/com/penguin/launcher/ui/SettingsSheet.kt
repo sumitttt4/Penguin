@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import com.penguin.launcher.data.DarkMode
 import com.penguin.launcher.data.IconShape
 import com.penguin.launcher.data.LauncherSettings
 import com.penguin.launcher.data.LauncherStyle
+import com.penguin.launcher.data.LockStyle
 import com.penguin.launcher.ui.theme.toShape
 import kotlin.math.roundToInt
 import android.Manifest
@@ -313,11 +316,21 @@ private fun LockAndNotificationsSection(
 
     Section("Lock screen & notifications")
     ToggleRow(
-        "Penguin lock screen",
-        "Your style's clock, music player and notifications when you wake the phone. " +
+        "Custom lock screen",
+        "iOS, Samsung or Pixel style clock, music player and notifications when you wake the phone. " +
             "Swipe up hands over to your normal PIN / fingerprint.",
         settings.lockScreen,
     ) { v -> onChange { it.copy(lockScreen = v) } }
+    Label("Lock screen style")
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LockStyle.entries.forEach { ls ->
+            LockStyleCard(ls, selected = settings.lockStyle == ls, modifier = Modifier.weight(1f)) {
+                onChange { it.copy(lockStyle = ls) }
+            }
+        }
+    }
+    Text(settings.lockStyle.subtitle, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
     ToggleRow("Now playing on home", "Music controls under the clock", settings.nowPlayingOnHome) { v ->
         onChange { it.copy(nowPlayingOnHome = v) }
     }
@@ -352,5 +365,75 @@ private fun LockAndNotificationsSection(
         FilledTonalButton(onClick = { LockScreenLauncher.show(context) }, modifier = Modifier.fillMaxWidth()) {
             Text("Preview lock screen")
         }
+    }
+}
+
+/** Mini mock-up of each lock screen. */
+@Composable
+private fun LockStyleCard(style: LockStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.55f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF34495E), Color(0xFF8E7CC3))))
+                .border(if (selected) 3.dp else 0.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(18.dp))
+                .clickable(onClick = onClick)
+                .padding(8.dp),
+        ) {
+            when (style) {
+                LockStyle.IOS -> {
+                    Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(8.dp))
+                        Text("9:41", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                        repeat(2) {
+                            Box(Modifier.padding(bottom = 3.dp).fillMaxWidth().height(14.dp)
+                                .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(6.dp)))
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                            Box(Modifier.size(12.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
+                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.size(12.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
+                        }
+                        Box(Modifier.padding(top = 5.dp).width(30.dp).height(2.dp).background(Color.White, RoundedCornerShape(50)))
+                    }
+                }
+                LockStyle.SAMSUNG -> {
+                    Column(Modifier.align(Alignment.TopCenter).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("9:41", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        Text("Fri, Dec 11", color = Color.White, fontSize = 7.sp)
+                        repeat(2) {
+                            Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(14.dp)
+                                .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(7.dp)))
+                        }
+                    }
+                    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Phone, null, tint = Color.White, modifier = Modifier.size(10.dp))
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.size(10.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                    }
+                }
+                LockStyle.PIXEL -> {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val tint = androidx.compose.ui.graphics.lerp(scheme.primary, Color.White, 0.6f)
+                        Text("09", color = tint, fontSize = 30.sp, lineHeight = 28.sp)
+                        Text("41", color = tint, fontSize = 30.sp, lineHeight = 28.sp)
+                    }
+                    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(14.dp).background(scheme.surfaceContainer, CircleShape))
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(8.dp))
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.size(14.dp).background(scheme.surfaceContainer, CircleShape))
+                    }
+                }
+            }
+        }
+        Text(style.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp),
+            color = if (selected) scheme.primary else scheme.onSurface)
     }
 }

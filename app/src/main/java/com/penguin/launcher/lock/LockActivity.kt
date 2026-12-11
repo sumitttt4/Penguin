@@ -3,7 +3,9 @@ package com.penguin.launcher.lock
 import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.content.Intent
 import android.graphics.Color
+import android.provider.MediaStore
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -43,8 +45,17 @@ class LockActivity : ComponentActivity() {
             PenguinTheme(settings) {
                 LockScreen(
                     settings = settings,
-                    onUnlock = { unlock() },
-                    onOpen = { pi -> unlock { send(pi) } },
+                    callbacks = LockCallbacks(
+                        onUnlock = { unlock() },
+                        onOpen = { pi -> unlock { send(pi) } },
+                        // The secure camera opens on top of the lock screen without unlocking.
+                        onCamera = {
+                            runCatching {
+                                startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE))
+                            }
+                        },
+                        onPhone = { unlock { runCatching { startActivity(Intent(Intent.ACTION_DIAL)) } } },
+                    ),
                 )
             }
         }
