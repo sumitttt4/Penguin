@@ -52,6 +52,22 @@ class LauncherActions(private val context: Context) {
             .onFailure { toast("Shortcut unavailable") }
     }
 
+    /** Open what a notification / music player points to. */
+    fun sendPendingIntent(pi: android.app.PendingIntent) {
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                val opts = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+                )
+                pi.send(context, 0, null, null, null, null, opts.toBundle())
+            } else {
+                pi.send()
+            }
+        }
+    }
+
+    fun openIntent(intent: Intent) = start(intent)
+
     fun appInfo(app: AppEntry) {
         runCatching { launcherApps.startAppDetailsActivity(app.component, app.user, null, null) }
     }

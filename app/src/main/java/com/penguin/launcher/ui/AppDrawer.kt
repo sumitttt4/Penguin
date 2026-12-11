@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AppDrawer(
     apps: List<AppEntry>,
+    badged: Set<String>,
     settings: LauncherSettings,
     launchCounts: Map<String, Int>,
     drawer: DrawerState,
@@ -195,7 +196,7 @@ fun AppDrawer(
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Suggested") }
                     items(suggestions, key = { "s_" + it.key }) { app ->
                         AppTile(app, iconSize, settings.iconShape, settings.themedIcons, true, labelStyle,
-                            onLaunch = { onLaunch(app, it) }, menu = menuFor(app))
+                            onLaunch = { onLaunch(app, it) }, menu = menuFor(app), badged = app.packageName in badged)
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
@@ -203,7 +204,7 @@ fun AppDrawer(
                 }
                 items(results, key = { it.key }) { app ->
                     AppTile(app, iconSize, settings.iconShape, settings.themedIcons, true, labelStyle,
-                        onLaunch = { onLaunch(app, it) }, menu = menuFor(app))
+                        onLaunch = { onLaunch(app, it) }, menu = menuFor(app), badged = app.packageName in badged)
                 }
                 if (query.isNotBlank()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {

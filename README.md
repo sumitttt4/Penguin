@@ -22,6 +22,20 @@ and then tweak every detail.
 - Grid columns (3–6), icon size, labels, 24-hour clock, light/dark/auto
 - Work profile apps supported
 
+### Lock screen & notifications
+
+- **Penguin lock screen** (optional) – appears when you wake the phone, matching your style:
+  Pixel's giant two-line clock, One UI's bold centred clock, etc.
+  - **Music player** with album art, progress and play/pause/skip for any music app
+    (Spotify, YouTube Music, etc.), with the blurred album art as the background
+  - **Notifications** as rounded cards – tap to open (after unlocking), swipe to dismiss, "Clear all"
+  - Flashlight and camera shortcuts, swipe up to unlock → your normal PIN / fingerprint
+- **Now playing on home** – compact music controls under the clock
+- **Notification dots** on app icons
+
+Turn these on in *Customise → Lock screen & notifications* and tap each "Allow …" button once.
+The Penguin lock screen sits on top of the system lock screen, so your phone stays exactly as secure.
+
 ## Install on your phone
 
 1. Every push builds an APK with GitHub Actions. Open the repo's **Releases → latest** on your phone
@@ -54,6 +68,8 @@ app/src/main/java/com/penguin/launcher/
 ├── LauncherViewModel.kt     – app list, home/dock pins, first-run defaults
 ├── LauncherActions.kt       – launching apps, shortcuts, system screens
 ├── data/                    – settings store, installed-app repository, icon cache
+├── notifications/           – notification + music listener (NotificationListenerService)
+├── lock/                    – Penguin lock screen activity and UI
 └── ui/
     ├── LauncherScreen.kt    – home screen, gestures, dock
     ├── AppDrawer.kt         – swipe-up app drawer with search

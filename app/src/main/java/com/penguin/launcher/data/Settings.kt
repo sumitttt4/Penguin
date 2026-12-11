@@ -39,6 +39,9 @@ data class LauncherSettings(
     val homeApps: List<String> = emptyList(),
     val dockApps: List<String> = emptyList(),
     val initialized: Boolean = false,
+    val lockScreen: Boolean = false,
+    val nowPlayingOnHome: Boolean = true,
+    val notificationDots: Boolean = true,
 ) {
     /** Switch style and adopt that style's signature defaults. */
     fun withStyle(newStyle: LauncherStyle): LauncherSettings = when (newStyle) {
@@ -62,8 +65,8 @@ data class LauncherSettings(
     }
 }
 
-/** Tiny SharedPreferences-backed store that exposes settings as a StateFlow. */
-class SettingsStore(context: Context) {
+/** Tiny SharedPreferences-backed store that exposes settings as a StateFlow. One per process. */
+class SettingsStore private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("penguin_launcher", Context.MODE_PRIVATE)
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
@@ -114,6 +117,9 @@ class SettingsStore(context: Context) {
             homeApps = prefs.getString("home_apps", "").orEmpty().split(SEP).filter { it.isNotBlank() },
             dockApps = prefs.getString("dock_apps", "").orEmpty().split(SEP).filter { it.isNotBlank() },
             initialized = prefs.getBoolean("initialized", false),
+            lockScreen = prefs.getBoolean("lock_screen", d.lockScreen),
+            nowPlayingOnHome = prefs.getBoolean("now_playing_home", d.nowPlayingOnHome),
+            notificationDots = prefs.getBoolean("notification_dots", d.notificationDots),
         )
     }
 
@@ -133,14 +139,23 @@ class SettingsStore(context: Context) {
             .putString("home_apps", s.homeApps.joinToString(SEP))
             .putString("dock_apps", s.dockApps.joinToString(SEP))
             .putBoolean("initialized", s.initialized)
+            .putBoolean("lock_screen", s.lockScreen)
+            .putBoolean("now_playing_home", s.nowPlayingOnHome)
+            .putBoolean("notification_dots", s.notificationDots)
             .apply()
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
         name?.let { runCatching { enumValueOf<T>(it) }.getOrNull() } ?: default
 
-    private companion object {
-        const val SEP = "\n"
-        const val KV = "="
+    companion object {
+        private const val SEP = "\n"
+        private const val KV = "="
+
+        @Volatile private var instance: SettingsStore? = null
+
+        fun get(context: Context): SettingsStore = instance ?: synchronized(this) {
+            instance ?: SettingsStore(context.applicationContext).also { instance = it }
+        }
     }
 }

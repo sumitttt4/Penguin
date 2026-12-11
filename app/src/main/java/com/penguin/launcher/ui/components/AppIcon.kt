@@ -145,6 +145,7 @@ fun AppTile(
     onLaunch: (Rect?) -> Unit,
     menu: AppMenuActions,
     modifier: Modifier = Modifier,
+    badged: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     var expanded by remember { mutableStateOf(false) }
@@ -168,12 +169,25 @@ fun AppTile(
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AppIcon(
-                app, iconSize, shape, themed,
-                Modifier
-                    .scale(scale)
-                    .onGloballyPositioned { bounds = it.boundsInWindow() },
-            )
+            Box {
+                AppIcon(
+                    app, iconSize, shape, themed,
+                    Modifier
+                        .scale(scale)
+                        .onGloballyPositioned { bounds = it.boundsInWindow() },
+                )
+                if (badged) {
+                    // Notification dot, like Pixel / One UI.
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .size(iconSize * 0.24f)
+                            .background(Color.White, androidx.compose.foundation.shape.CircleShape)
+                            .padding(2.dp)
+                            .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
+                    )
+                }
+            }
             if (showLabel) {
                 Spacer(Modifier.height(6.dp))
                 Text(

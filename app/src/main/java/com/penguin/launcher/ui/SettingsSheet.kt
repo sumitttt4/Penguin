@@ -51,6 +51,20 @@ import com.penguin.launcher.data.LauncherSettings
 import com.penguin.launcher.data.LauncherStyle
 import com.penguin.launcher.ui.theme.toShape
 import kotlin.math.roundToInt
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.penguin.launcher.lock.LockScreenLauncher
+import com.penguin.launcher.notifications.NotificationHub
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,6 +142,8 @@ fun SettingsSheet(
             Segmented(DarkMode.entries.map { it.title }, settings.darkMode.ordinal) { i ->
                 onChange { it.copy(darkMode = DarkMode.entries[i]) }
             }
+
+            LockAndNotificationsSection(settings, onChange, actions)
 
             Section("Layout")
             Label("Columns")
@@ -270,5 +286,71 @@ private fun ShapeChip(shape: IconShape, selected: Boolean, onClick: () -> Unit) 
             if (selected) Icon(Icons.Default.Check, null, tint = scheme.onPrimary)
         }
         Text(shape.title, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Lock screen + notification features, with one-tap setup of the permissions they need. */
+@Composable
+private fun LockAndNotificationsSection(
+    settings: LauncherSettings,
+    onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
+    actions: LauncherActions,
+) {
+    val context = LocalContext.current
+    // Re-check permissions whenever the user comes back from a settings screen.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) resumeTick++ }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    val hasAccess = remember(resumeTick) { NotificationHub.hasAccess(context) }
+    val canNotify = remember(resumeTick) { LockScreenLauncher.canPostNotifications(context) }
+    val canFullScreen = remember(resumeTick) { LockScreenLauncher.canUseFullScreen(context) }
+    val canOverlay = remember(resumeTick) { LockScreenLauncher.canDrawOverlays(context) }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { resumeTick++ }
+
+    Section("Lock screen & notifications")
+    ToggleRow(
+        "Penguin lock screen",
+        "Your style's clock, music player and notifications when you wake the phone. " +
+            "Swipe up hands over to your normal PIN / fingerprint.",
+        settings.lockScreen,
+    ) { v -> onChange { it.copy(lockScreen = v) } }
+    ToggleRow("Now playing on home", "Music controls under the clock", settings.nowPlayingOnHome) { v ->
+        onChange { it.copy(nowPlayingOnHome = v) }
+    }
+    ToggleRow("Notification dots", "A dot on apps with new notifications", settings.notificationDots) { v ->
+        onChange { it.copy(notificationDots = v) }
+    }
+
+    val steps = buildList<Pair<String, () -> Unit>> {
+        if (!hasAccess) add("Allow notification access" to { actions.openIntent(LockScreenLauncher.notificationAccessIntent(context)); Unit })
+        if (settings.lockScreen) {
+            if (!canNotify && Build.VERSION.SDK_INT >= 33) {
+                add("Allow notifications" to { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) })
+            }
+            if (!canFullScreen) {
+                LockScreenLauncher.fullScreenSettingsIntent(context)?.let { add("Allow full-screen alerts" to { actions.openIntent(it); Unit }) }
+            }
+            if (!canOverlay) add("Allow display over other apps" to { actions.openIntent(LockScreenLauncher.overlaySettingsIntent(context)); Unit })
+        }
+    }
+    if (steps.isNotEmpty()) {
+        Text(
+            "Finish setup so these work:",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+        )
+        steps.forEach { (label, go) ->
+            FilledTonalButton(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        }
+    }
+    if (settings.lockScreen) {
+        FilledTonalButton(onClick = { LockScreenLauncher.show(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Preview lock screen")
+        }
     }
 }

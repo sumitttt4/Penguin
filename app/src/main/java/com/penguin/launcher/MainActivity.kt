@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refresh()
+        com.penguin.launcher.notifications.NotificationService.requestRebindIfNeeded(this)
     }
 
     override fun onTrimMemory(level: Int) {

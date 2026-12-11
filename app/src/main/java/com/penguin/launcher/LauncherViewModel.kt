@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = AppRepository(app)
-    private val store = SettingsStore(app)
+    private val store = SettingsStore.get(app)
 
     val apps: StateFlow<List<AppEntry>> = repo.apps
     val settings: StateFlow<LauncherSettings> = store.settings

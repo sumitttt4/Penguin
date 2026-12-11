@@ -61,6 +61,9 @@ import com.penguin.launcher.data.LauncherSettings
 import com.penguin.launcher.ui.components.AppMenuActions
 import com.penguin.launcher.ui.components.AppTile
 import com.penguin.launcher.ui.components.ClockWidget
+import com.penguin.launcher.ui.components.NowPlayingPill
+import com.penguin.launcher.notifications.MediaInfo
+import com.penguin.launcher.notifications.NotificationHub
 import com.penguin.launcher.ui.theme.LocalStyleSpec
 import com.penguin.launcher.ui.theme.PenguinTheme
 import com.penguin.launcher.ui.theme.SearchPosition
@@ -105,6 +108,11 @@ fun LauncherScreen(vm: LauncherViewModel, actions: LauncherActions, homePresses:
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val counts by vm.launchCounts.collectAsStateWithLifecycle()
+    val media by NotificationHub.media.collectAsStateWithLifecycle()
+    val notifications by NotificationHub.notifications.collectAsStateWithLifecycle()
+    val badged = remember(notifications, settings.notificationDots) {
+        if (settings.notificationDots) notifications.filter { it.clearable }.map { it.packageName }.toSet() else emptySet()
+    }
 
     PenguinTheme(settings) {
         val drawer = remember { DrawerState() }
@@ -152,6 +160,9 @@ fun LauncherScreen(vm: LauncherViewModel, actions: LauncherActions, homePresses:
             HomeScreen(
                 settings = settings,
                 apps = apps,
+                media = media.takeIf { settings.nowPlayingOnHome },
+                badged = badged,
+                onOpenMedia = { pi -> actions.sendPendingIntent(pi) },
                 drawer = drawer,
                 onLaunch = launch,
                 menuFor = menuFor,
@@ -173,6 +184,7 @@ fun LauncherScreen(vm: LauncherViewModel, actions: LauncherActions, homePresses:
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f * p)))
                 AppDrawer(
                     apps = apps,
+                    badged = badged,
                     settings = settings,
                     launchCounts = counts,
                     drawer = drawer,
@@ -206,6 +218,9 @@ fun LauncherScreen(vm: LauncherViewModel, actions: LauncherActions, homePresses:
 private fun HomeScreen(
     settings: LauncherSettings,
     apps: List<AppEntry>,
+    media: MediaInfo?,
+    badged: Set<String>,
+    onOpenMedia: (android.app.PendingIntent) -> Unit,
     drawer: DrawerState,
     onLaunch: (AppEntry, Rect?) -> Unit,
     menuFor: (AppEntry) -> AppMenuActions,
@@ -257,6 +272,14 @@ private fun HomeScreen(
         }
         Spacer(Modifier.height(if (spec.clockAlignment == Alignment.CenterHorizontally) 56.dp else 32.dp))
         ClockWidget(settings)
+        media?.let { m ->
+            Spacer(Modifier.height(16.dp))
+            NowPlayingPill(
+                m,
+                onOpen = { m.sessionActivity?.let(onOpenMedia) },
+                modifier = if (spec.clockAlignment == Alignment.CenterHorizontally) Modifier.align(Alignment.CenterHorizontally) else Modifier,
+            )
+        }
         Spacer(Modifier.weight(1f))
 
         val labelStyle = if (spec.labelShadow) WallpaperText else TextStyle(color = Color.White)
@@ -274,6 +297,7 @@ private fun HomeScreen(
                         AppTile(
                             app, iconSize, settings.iconShape, settings.themedIcons, settings.showLabels, labelStyle,
                             onLaunch = { onLaunch(app, it) }, menu = menuFor(app), modifier = Modifier.weight(1f),
+                            badged = app.packageName in badged,
                         )
                     }
                     repeat(settings.columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -299,6 +323,7 @@ private fun HomeScreen(
                 AppTile(
                     app, iconSize, settings.iconShape, settings.themedIcons, showLabel = false, labelStyle = labelStyle,
                     onLaunch = { onLaunch(app, it) }, menu = menuFor(app), modifier = Modifier.weight(1f),
+                    badged = app.packageName in badged,
                 )
             }
             if (dockApps.isEmpty()) Spacer(Modifier.height(iconSize))
