@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- feet -->
+    <path android:fillColor="#FFA726" android:pathData="M42,82 a6,3 0 1,0 12,0 a6,3 0 1,0 -12,0" />
+    <path android:fillColor="#FFA726" android:pathData="M54,82 a6,3 0 1,0 12,0 a6,3 0 1,0 -12,0" />
+    <!-- body -->
+    <path android:fillColor="#141821" android:pathData="M36,60 a18,24 0 1,0 36,0 a18,24 0 1,0 -36,0" />
+    <!-- belly -->
+    <path android:fillColor="#FFFFFF" android:pathData="M42,64 a12,17 0 1,0 24,0 a12,17 0 1,0 -24,0" />
+    <!-- face -->
+    <path android:fillColor="#FFFFFF" android:pathData="M45,48 a5,5.5 0 1,0 10,0 a5,5.5 0 1,0 -10,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M53,48 a5,5.5 0 1,0 10,0 a5,5.5 0 1,0 -10,0" />
+    <path android:fillColor="#141821" android:pathData="M49,48.5 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#141821" android:pathData="M55,48.5 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <!-- beak -->
+    <path android:fillColor="#FFA726" android:pathData="M50,53 L58,53 L54,58 Z" />
+</vector>
